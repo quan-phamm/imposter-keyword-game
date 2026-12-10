@@ -246,7 +246,7 @@ function lobbyV(){
   if(n<3)e.push(`Cần ít nhất 3 người chơi (đang có ${n}).`);
   if(!c.cats.length)e.push('Chọn ít nhất một chủ đề từ khóa.');
   return `<div class="room"><div><div class="mut">Mã phòng</div><div class="code">${esc(V.code)}</div><div class="mut" style="margin:6px 0 10px;overflow-wrap:anywhere">${esc(link())}</div><button class="btn" data-a="copy">Chép link mời</button></div><div id="qr" aria-label="QR vào phòng"></div></div>
-  ${V.mem?'<div class="err">Máy chủ chưa kết nối Redis nên phòng có thể mất bất cứ lúc nào. Chủ trang cần thêm Upstash Redis trong Vercel (xem README).</div>':''}
+  ${V.mem?`<div class="err">Máy chủ chưa kết nối Redis nên phòng có thể mất bất cứ lúc nào. Chủ trang cần thêm Upstash Redis trong Vercel (xem README).<br><span class="mut">Biến môi trường máy chủ đang thấy: ${V.envSeen&&V.envSeen.length?esc(V.envSeen.join(', ')):'không có biến nào liên quan tới Redis'}.</span></div>`:''}
   <section class="pan"><h2>Người chơi (${n}/20)</h2><div class="row">${V.players.map(p=>`<span class="chip ${p.id===V.me.id?'me':''}">${esc(p.name)}${p.host?' <small>chủ phòng</small>':''}${p.id===V.me.id?' <small>bạn</small>':''}${host&&!p.host?`<button data-a="kick" data-v="${p.id}" aria-label="Mời ${esc(p.name)} ra">×</button>`:''}</span>`).join('')}</div></section>
   ${host?settingsHost():settingsGuest()}
   ${host&&e.length?`<div class="err">${e.map(esc).join('<br>')}</div>`:''}

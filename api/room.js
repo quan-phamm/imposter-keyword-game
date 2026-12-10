@@ -2,9 +2,26 @@
 // Server giữ toàn bộ vai trò và từ khóa; mỗi người chỉ nhận thẻ của chính mình.
 const BANK = require('../lib/bank');
 
-const R_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const R_TOK = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const MEM = !(R_URL && R_TOK); // không có Redis: lưu tạm trong bộ nhớ (chỉ để chạy thử)
+// Tìm cấu hình Upstash dù Vercel đặt tên biến kiểu nào (có hoặc không có Custom Prefix).
+function findRedis() {
+  const E = process.env, keys = Object.keys(E);
+  for (const k of keys) {
+    const m = k.match(/^(.*?)(KV_REST_API|UPSTASH_REDIS_REST|REDIS_REST|REST_API)_URL$/);
+    if (!m || !E[k]) continue;
+    const t = E[m[1] + m[2] + '_TOKEN'];
+    if (t) return { url: E[k], tok: t };
+  }
+  // Chỉ có chuỗi kết nối rediss://default:MATKHAU@host:6379 → dùng REST API của Upstash cùng host.
+  for (const k of keys) {
+    if (!/(REDIS_URL|KV_URL)$/.test(k) || !E[k]) continue;
+    try { const u = new URL(E[k]); if (/upstash\.io$/.test(u.hostname) && u.password) return { url: 'https://' + u.hostname, tok: decodeURIComponent(u.password) }; } catch (e) {}
+  }
+  return null;
+}
+const RC = findRedis();
+const R_URL = RC && RC.url, R_TOK = RC && RC.tok;
+const MEM = !RC; // không có Redis: lưu tạm trong bộ nhớ (chỉ để chạy thử)
+const ENV_SEEN = Object.keys(process.env).filter(k => /REDIS|KV_|UPSTASH/.test(k)).sort();
 const mem = globalThis.__imposterRooms || (globalThis.__imposterRooms = new Map());
 const TTL = 6 * 3600;
 
@@ -130,7 +147,7 @@ function card(room, me) {
 function view(room, me) {
   const g = room.g, ended = room.phase === 'end', host = me.id === room.host;
   return {
-    v: room.v, code: room.code, phase: room.phase, mem: MEM, cats: allCats(room), custom: host ? room.custom : [], cfg: room.cfg,
+    v: room.v, code: room.code, phase: room.phase, mem: MEM, envSeen: MEM ? ENV_SEEN : undefined, cats: allCats(room), custom: host ? room.custom : [], cfg: room.cfg,
     me: { id: me.id, name: me.name, host, alive: me.alive },
     players: room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, alive: p.alive, seen: p.seen,
       role: ended ? p.role : (g && !p.alive && g.cfg.reveal === 'role' ? p.role : null), word: ended ? p.word : null })),
