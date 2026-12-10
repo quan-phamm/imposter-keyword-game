@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imposter online</title>
+<meta name="description" content="Game Imposter mỗi người một điện thoại: tạo phòng, mời bạn bằng mã hoặc QR, mỗi người tự xem thẻ bí mật.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f5,#141218);--ink:light-dark(#1c1a22,#f3eff4);--mut:light-dark(#69636e,#aaa3b0);--pan:light-dark(#fff,#1f1c26);--line:light-dark(#e7e0d9,#36313e);--red:#d92d27;--red2:#a91d19;--yel:#ffc83a;--blue:light-dark(#2357c6,#7aa2ff);--civ:#1f6fd1;--mw:#2b2833}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{background:var(--red);color:#fff;padding:14px max(5vw,16px)}
+.top .in{max-width:760px;margin:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:28px}
+.top span{opacity:.9;font-size:14px;margin-left:auto}
+.wrap{max-width:760px;margin:auto;padding:20px max(4vw,16px) 80px}
+.pan{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.pan h2{font-size:20px;margin-bottom:10px}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;min-height:40px}
+.chip.me{border-color:var(--ink);font-weight:600}
+.chip button{border:0;background:none;width:30px;height:30px;border-radius:50%;font-size:18px;line-height:1;margin-right:-8px}
+.chip small{color:var(--mut)}
+.tg{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px}
+.tg.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+input[type=text]{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px;min-height:46px;flex:1 1 140px}
+.btn{border:0;border-radius:12px;padding:12px 18px;min-height:46px;font-weight:600;background:var(--line)}
+.btn.p{background:var(--red);color:#fff}
+.btn.p:hover{background:var(--red2)}
+.btn.k{background:var(--ink);color:var(--bg)}
+.btn.big{width:100%;font-size:18px;padding:16px;font-weight:800}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.err{background:color-mix(in srgb,var(--red) 12%,var(--pan));border:1px solid var(--red);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 18px;z-index:20;max-width:calc(100% - 32px);box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<style>
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px}
+.mode{position:relative;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:14px 44px 14px 14px}
+.mode b{display:block;font-size:17px}
+.mode:disabled{opacity:.5;cursor:not-allowed}
+.mode::after{content:"";position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:50%;border:2px solid var(--line)}
+.mode.on{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 8px 18px -10px var(--red)}
+.mode.on .mut{color:rgba(255,255,255,.9)}
+.mode.on::after{content:"✓";border-color:#fff;background:#fff;color:var(--red);display:grid;place-items:center;font-weight:800;font-size:13px;line-height:1}
+.step{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0}
+.st{display:flex;align-items:center;gap:6px}
+.st button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:20px}
+.st button:disabled{opacity:.35;cursor:not-allowed}
+.st output{width:2.2em;text-align:center;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.sw{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);text-align:left;width:100%;background:none;border-left:0;border-right:0;border-bottom:0}
+.sw:first-of-type{border-top:0}
+.box{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-weight:800;font-size:14px}
+.sw.on .box{background:var(--red);border-color:var(--red);color:#fff}
+.room{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--ink);color:var(--bg);border-radius:20px;padding:20px;margin-bottom:14px}
+.room .code{font-size:clamp(48px,14vw,72px);font-weight:800;letter-spacing:.08em;line-height:1}
+.room .mut{color:color-mix(in srgb,var(--bg) 70%,transparent)}
+.room .btn{background:var(--bg);color:var(--ink)}
+#qr{background:#fff;padding:8px;border-radius:12px;line-height:0}
+#qr img,#qr canvas{width:132px;height:132px}
+@media(max-width:520px){.room{grid-template-columns:minmax(0,1fr)}#qr{justify-self:start}}
+.sum li{margin:2px 0}
+</style>
+<style>
+.mine{display:grid;justify-items:center;gap:12px;margin-bottom:16px}
+.card{width:min(320px,100%);aspect-ratio:4/5;border-radius:22px;position:relative;overflow:hidden;box-shadow:0 14px 30px -14px rgba(0,0,0,.45);border:0;padding:0;font:inherit}
+.back{background:var(--red);color:#fff;display:grid;grid-template-rows:1fr auto;padding:18px;text-align:left}
+.back svg{width:100%;height:100%}
+.back .who{font-size:15px;opacity:.9}
+.back .nm{font-size:clamp(26px,7vw,36px);font-weight:800;line-height:1.05;overflow-wrap:anywhere}
+.front{background:var(--pan);border:3px solid var(--red);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:22px;gap:6px;animation:flip .35s ease-out;color:var(--ink)}
+@keyframes flip{from{transform:rotateY(80deg)}to{transform:none}}
+.front .role{font-weight:800;font-size:20px;color:var(--red);margin:0}
+.front .lbl{margin:10px 0 0;color:var(--mut);font-size:14px}
+.front .word{margin:0;font-size:clamp(30px,9vw,44px);font-weight:800;line-height:1.05;overflow-wrap:anywhere}
+.front .note{margin:8px 0 0;font-size:15px;color:var(--mut)}
+.front .cat{margin:0;font-size:13px;background:var(--yel);color:#1c1a22;border-radius:999px;padding:3px 10px}
+.banner{border-radius:14px;padding:14px 16px;margin-bottom:14px;font-weight:600}
+.banner.wait{background:var(--yel);color:#1c1a22}
+.banner.out{background:var(--line)}
+.guess{background:var(--red);color:#fff;border-radius:18px;padding:18px;margin-bottom:14px}
+.guess h3{font-size:22px}
+.guess input[type=text]{background:#fff;color:#1c1a22;border:0}
+.guess .btn{background:#fff;color:#1c1a22}
+.guess .btn.ghost{background:none;color:#fff;border:2px solid rgba(255,255,255,.5)}
+.hero{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.hero h2{font-size:clamp(26px,6vw,34px)}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.pl{border:2px solid color-mix(in srgb,var(--blue) 35%,var(--line));background:color-mix(in srgb,var(--blue) 9%,var(--pan));border-radius:14px;padding:14px 12px;text-align:left;min-height:76px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.pl b{font-size:18px;overflow-wrap:anywhere}
+.pl small{color:var(--mut);font-size:13px}
+.pl:not(.out) small::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#1fa463;margin-right:6px;vertical-align:1px}
+.pl.first{background:var(--yel);border-color:var(--yel);color:#1c1a22}
+.pl.first small{color:#1c1a22}
+.pl.sel{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 8px 18px -10px var(--red);transform:translateY(-2px)}
+.pl.sel small{color:#fff}
+.pl.sel small::before{background:#fff}
+.pl.out{background:transparent;border:2px dashed var(--line);color:var(--mut);text-decoration:line-through;cursor:default}
+.pl:disabled:not(.out){cursor:default}
+.sheet{position:sticky;bottom:12px;background:var(--pan);border:2px solid var(--red);border-radius:18px;padding:16px;margin-top:14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.35);z-index:3}
+.log{margin:0;padding-left:20px}
+.log li{margin:4px 0}
+</style>
+<style>
+.ov{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:grid;place-items:center;padding:16px;z-index:10;overflow:auto}
+.pop{width:min(380px,100%);border-radius:24px;padding:28px 22px 20px;text-align:center;color:#fff;background:var(--mw);box-shadow:0 20px 40px -16px rgba(0,0,0,.5);animation:pop .3s ease-out}
+.pop.imp{background:var(--red)}.pop.civ{background:var(--civ)}.pop.mw{background:var(--mw)}.pop.none{background:var(--ink);color:var(--bg)}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.pop .pr{font-size:14px;opacity:.8}
+.pop .pn{font-size:clamp(34px,10vw,48px);font-weight:800;line-height:1.05;overflow-wrap:anywhere;margin-top:6px}
+.pop .px{font-size:17px;opacity:.9}
+.pop .pi{display:inline-block;margin:16px 0 6px;font-size:22px;font-weight:800;background:rgba(255,255,255,.18);border-radius:999px;padding:8px 18px}
+.pop .btn{margin-top:18px;background:#fff;color:#1c1a22}
+.win{border-radius:20px;padding:26px 22px;color:#fff;background:var(--red);margin-bottom:14px}
+.win.civ{background:var(--civ)}.win.mw{background:var(--mw)}.win.none{background:#6b6670}
+.win h2{font-size:clamp(32px,8vw,48px)}
+.win p{margin:8px 0 0;font-size:17px}
+.kw{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin-bottom:14px}
+.kw div{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kw b{display:block;font-size:24px;font-weight:800}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap;color:#fff}
+.t-imp{background:var(--red)}.t-civ{background:var(--civ)}.t-mw{background:var(--mw)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut)}}
+.home h2{font-size:clamp(30px,7vw,44px);margin:8px 0 6px}
+.or{display:flex;align-items:center;gap:10px;color:var(--mut);margin:16px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+#rc{text-transform:uppercase;letter-spacing:.2em;font-weight:800;max-width:9em}
+</style>
+<header class="top"><div class="in"><h1>Imposter</h1><span id="sub">Mỗi người một máy</span></div></header>
+<main class="wrap" id="app"><p class="mut">Đang tải…</p></main>
+<div id="toast" class="toast" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const app=document.getElementById('app'),sub=document.getElementById('sub'),toastEl=document.getElementById('toast');
+const KEY='imposter-online-v1';
+const MASK='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><pattern id="pt" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M10 2 18 10 10 18 2 10Z" fill="#fff" opacity=".08"/></pattern></defs><rect width="200" height="200" fill="url(#pt)"/><ellipse cx="100" cy="186" rx="70" ry="9" fill="#000" opacity=".2"/><path d="M30 186C30 120 55 88 100 88s70 32 70 98Z" fill="#1c1a22"/><path d="M100 18c-38 0-58 30-58 66 0 30 18 52 58 52s58-22 58-52c0-36-20-66-58-66Z" fill="#1c1a22"/><path d="M100 34c-26 0-40 22-40 50 0 24 14 40 40 40s40-16 40-40c0-28-14-50-40-50Z" fill="#2e2a35"/><ellipse cx="84" cy="88" rx="9" ry="5" fill="#ffc83a"/><ellipse cx="116" cy="88" rx="9" ry="5" fill="#ffc83a"/><text x="100" y="168" text-anchor="middle" font-size="44" font-weight="800" fill="#d92d27" font-family="Be Vietnam Pro,sans-serif">?</text></svg>';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const roleName=(r,m)=>r==='mw'?'Mr. White':m==='classic'?(r==='imp'?'Imposter':'Dân thường'):(r==='imp'?'Imposter (keyword thiểu số)':'Dân thường (keyword đa số)');
+let C={},V=null,busy=false;
+const ui={open:false,sel:null,pops:[],gid:null,seenSent:null};
+try{C=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){C={}}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}};
+const urlCode=(new URLSearchParams(location.search).get('r')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+const link=()=>location.origin+location.pathname+'?r='+(V?V.code:'');
+let tt;function toast(m){toastEl.textContent=m;toastEl.hidden=false;clearTimeout(tt);tt=setTimeout(()=>toastEl.hidden=true,2600)}
+
+async function api(action,extra){
+  const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action,code:C.code,token:C.token},extra||{}))});
+  let j;try{j=await r.json()}catch(e){j={error:'Máy chủ không phản hồi.'}}
+  if(!r.ok)throw Object.assign(new Error(j.error||'Có lỗi xảy ra.'),{status:r.status});
+  return j;
+}
+function setView(j){
+  if(!j||j.same)return;
+  if(j.token){C.token=j.token;C.code=j.code;store()}
+  const g=j.game;
+  if(g&&g.id!==ui.gid){ui.gid=g.id;ui.open=false;ui.sel=null;ui.pops=V&&V.game&&V.game.id!==g.id||!V?[]:[];ui.logN=g.log.length}
+  else if(g&&g.log.length>(ui.logN||0)){ui.pops.push(...g.log.slice(ui.logN||0));ui.logN=g.log.length}
+  else if(g&&g.log.length<(ui.logN||0)){ui.logN=g.log.length;ui.pops=[]}
+  if(!g){ui.gid=null;ui.logN=0;ui.pops=[]}
+  if(g&&g.pending&&ui.sel)ui.sel=null;
+  V=j;R();
+}
+async function act(action,extra,after){
+  if(busy)return;busy=true;
+  try{const j=await api(action,extra);if(j.left){leaveLocal();toast('Đã rời phòng.');}else{setView(j);after&&after()}}
+  catch(e){toast(e.message);if(e.status===404||e.status===403)leaveLocal()}
+  finally{busy=false}
+}
+function leaveLocal(){C={name:C.name};store();V=null;ui.gid=null;history.replaceState(null,'',location.pathname);R()}
+async function poll(){
+  if(!C.code||!C.token||busy||document.hidden)return;
+  try{setView(await api('state',{v:V?V.v:0}))}catch(e){if(e.status===404||e.status===403){toast(e.message);leaveLocal()}}
+}
+setInterval(poll,1500);
+document.addEventListener('visibilitychange',poll);
+
+function cardHTML(c,name){
+  let h='';
+  if(c.kind==='mw')h='<p class="role">Bạn là Mr. White</p><p class="note">Bạn không có từ khóa, gợi ý hay chủ đề. Nghe người khác mô tả rồi hòa vào. Bạn thắng nếu sống tới khi chỉ còn hai người, hoặc bị vote ra rồi đoán đúng từ khóa chính.</p>';
+  else if(c.kind==='imp')h=`<p class="role">Bạn là Imposter</p><p class="lbl">Gợi ý</p><p class="word">${esc(c.hint)}</p><p class="note">${c.mates?(c.mates.length?'Đồng đội: '+esc(c.mates.join(', ')):'Bạn là Imposter duy nhất.'):'Bạn không biết đồng đội là ai.'}</p>`;
+  else h=(c.kind==='civ'?'<p class="role">Bạn là Dân thường</p>':'')+`<p class="lbl">Từ khóa của bạn</p><p class="word">${esc(c.word)}</p>`;
+  if(c.cat)h=`<p class="cat">Chủ đề: ${esc(c.cat)}</p>`+h;
+  return `<button class="card front" data-a="hide" aria-label="Ẩn thẻ">${h}<p class="note" style="margin-top:14px">Chạm để úp thẻ</p></button>`;
+}
+const backHTML=name=>`<button class="card back" data-a="show"><span style="display:block;min-height:0">${MASK}</span><span><span class="who" style="display:block">Thẻ bí mật của</span><span class="nm" style="display:block">${esc(name)}</span><span class="who" style="display:block;margin-top:4px">Che màn hình rồi chạm để lật</span></span></button>`;
+
+function homeV(){
+  return `<section class="pan home"><h2>Chơi Imposter, mỗi người một máy</h2><p class="mut">Một người tạo phòng, những người khác nhập mã hoặc quét QR. Thảo luận và vote ngoài đời; chủ phòng ghi ai bị loại, app lo phần chia thẻ và tính thắng thua.</p>
+  <label class="mut" for="yn">Tên của bạn</label>
+  <div class="row" style="margin-bottom:6px"><input type="text" id="yn" maxlength="24" placeholder="Ví dụ: Hà" value="${esc(C.name||'')}" autocomplete="off"></div>
+  ${urlCode?'':'<button class="btn p big" data-a="create">Tạo phòng mới</button><div class="or">hoặc vào phòng có sẵn</div>'}
+  <form class="row" data-f="join"><input type="text" id="rc" maxlength="4" placeholder="Mã" value="${esc(urlCode)}" autocomplete="off" inputmode="latin" style="text-transform:uppercase"><button class="btn ${urlCode?'p':'k'}" type="submit">Vào phòng</button></form>
+  ${urlCode?'<p class="mut" style="margin-top:12px"><a href="?" style="color:var(--blue)">Tạo phòng mới thay vì vào phòng này</a></p>':''}</section>`;
+}
+function settingsHost(){
+  const c=V.cfg,n=V.players.length,civ=n-c.imp-c.mw,cl=c.mode==='classic',lock=c.mw>0||c.guess;
+  const ok=(i,m)=>n-i-m>i;
+  const sw=(k,t,d)=>`<button class="sw ${c[k]?'on':''}" data-a="cfg" data-k="${k}" data-v="${c[k]?0:1}"><span class="box">${c[k]?'✓':''}</span><span><b>${t}</b><br><span class="mut">${d}</span></span></button>`;
+  return `<section class="pan"><h2>Mode</h2><div class="modes">
+  <button class="mode ${cl?'on':''}" data-a="cfg" data-k="mode" data-v="classic"><b>Classic</b><span class="mut">Dân thường giữ từ khóa. Imposter biết vai và chỉ nhận một từ gợi ý.</span></button>
+  <button class="mode ${cl?'':'on'}" data-a="cfg" data-k="mode" data-v="unaware"><b>Unaware Imposter</b><span class="mut">Hai từ gần nhau. Nhóm ít người giữ từ thứ hai và không biết mình là Imposter.</span></button></div></section>
+  <section class="pan"><h2>Vai trò</h2>
+  <div class="step"><div><b>${cl?'Imposter':'Người giữ keyword thiểu số'}</b><div class="mut">Phe Imposter</div></div><div class="st"><button data-a="cfg" data-k="imp" data-v="${c.imp-1}" ${c.imp<=1?'disabled':''} aria-label="Giảm">−</button><output>${c.imp}</output><button data-a="cfg" data-k="imp" data-v="${c.imp+1}" ${ok(c.imp+1,c.mw)?'':'disabled'} aria-label="Tăng">+</button></div></div>
+  <div class="step"><div><b>Mr. White</b><div class="mut">Phe độc lập, không có từ khóa</div></div><div class="st"><button data-a="cfg" data-k="mw" data-v="${c.mw-1}" ${c.mw<=0?'disabled':''} aria-label="Giảm">−</button><output>${c.mw}</output><button data-a="cfg" data-k="mw" data-v="${c.mw+1}" ${ok(c.imp,c.mw+1)?'':'disabled'} aria-label="Tăng">+</button></div></div>
+  <p class="mut">Dân thường luôn phải đông hơn Imposter lúc bắt đầu. Hiện: ${civ} Dân thường · ${c.imp} Imposter${c.mw?' · '+c.mw+' Mr. White':''}.</p></section>
+  <section class="pan"><h2>Luật</h2>
+  ${sw('guess','Imposter được đoán từ khóa khi bị vote ra','Đoán đúng từ khóa chính thì phe Imposter thắng ngay. Mr. White luôn được đoán.')}
+  ${cl?sw('mates','Imposter biết đồng đội','Thẻ của Imposter ghi tên các Imposter còn lại.'):''}
+  ${sw('showCat','Hiện chủ đề trên thẻ','Mr. White không bao giờ thấy chủ đề.')}
+  <div style="padding-top:10px;border-top:1px solid var(--line)"><b>Popup khi có người bị loại hiện gì</b><div class="modes" style="margin-top:8px">
+  ${[['role','Vai trò','“Bình bị loại · Imposter”. Không bao giờ hiện từ khóa.'],['hidden','Không hiện gì','Chỉ báo tên người bị loại. Vai trò lật ra khi hết ván.']].map(([v,t,d])=>{const off=v==='hidden'&&lock;return `<button class="mode ${c.reveal===v?'on':''}" data-a="cfg" data-k="reveal" data-v="${v}" ${off?'disabled':''}><b>${t}</b><span class="mut">${off?'Không dùng được khi có người được đoán từ khóa: '+(c.mw?'ván có Mr. White.':'Imposter đang được đoán.'):d}</span></button>`}).join('')}</div></div></section>
+  <section class="pan"><h2>Chủ đề từ khóa</h2><div class="row">${V.cats.map(k=>`<button class="tg ${c.cats.includes(k)?'on':''}" data-a="cat" data-v="${esc(k)}">${esc(k)}</button>`).join('')}<button class="tg" data-a="allCats">${V.cats.every(k=>c.cats.includes(k))?'Bỏ chọn hết':'Chọn hết'}</button></div>
+  <details ${V.custom.length?'open':''} style="margin-top:10px"><summary style="cursor:pointer;color:var(--blue)">Thêm cặp từ của nhóm (${V.custom.length})</summary>
+  <p class="mut">Từ 1 và từ 2 dùng cho Unaware. Gợi ý dùng cho Imposter ở Classic: liên quan nhưng không lộ từ.</p>
+  <form class="row" data-f="pair"><input type="text" id="ca" placeholder="Từ 1" maxlength="30"><input type="text" id="cb" placeholder="Từ 2" maxlength="30"><input type="text" id="ch" placeholder="Gợi ý" maxlength="30"><button class="btn k" type="submit">Thêm</button></form>
+  <div class="row" style="margin-top:10px">${V.custom.map((x,i)=>`<span class="chip">${esc(x[0])} / ${esc(x[1])} · ${esc(x[2])}<button data-a="rmPair" data-v="${i}" aria-label="Xóa">×</button></span>`).join('')}</div></details></section>`;
+}
+function settingsGuest(){
+  const c=V.cfg;
+  return `<section class="pan"><h2>Luật ván này</h2><ul class="sum" style="margin:0;padding-left:20px">
+  <li>Mode: <b>${c.mode==='classic'?'Classic':'Unaware Imposter'}</b></li>
+  <li>${c.imp} Imposter${c.mw?`, ${c.mw} Mr. White`:''}</li>
+  <li>Imposter ${c.guess?'được':'không được'} đoán từ khóa khi bị vote ra${c.mw?'; Mr. White luôn được đoán':''}</li>
+  ${c.mode==='classic'?`<li>Imposter ${c.mates?'biết':'không biết'} đồng đội</li>`:''}
+  <li>Khi bị loại: ${c.reveal==='role'?'công khai vai trò':'giữ kín vai trò tới cuối ván'}</li></ul>
+  <p class="mut" style="margin-bottom:0">Chủ phòng đang chỉnh luật. Màn hình tự cập nhật.</p></section>`;
+}
+function lobbyV(){
+  const host=V.me.host,n=V.players.length,c=V.cfg,e=[];
+  if(n<3)e.push(`Cần ít nhất 3 người chơi (đang có ${n}).`);
+  if(!c.cats.length)e.push('Chọn ít nhất một chủ đề từ khóa.');
+  return `<div class="room"><div><div class="mut">Mã phòng</div><div class="code">${esc(V.code)}</div><div class="mut" style="margin:6px 0 10px;overflow-wrap:anywhere">${esc(link())}</div><button class="btn" data-a="copy">Chép link mời</button></div><div id="qr" aria-label="QR vào phòng"></div></div>
+  ${V.mem?'<div class="err">Máy chủ chưa kết nối Redis nên phòng có thể mất bất cứ lúc nào. Chủ trang cần thêm Upstash Redis trong Vercel (xem README).</div>':''}
+  <section class="pan"><h2>Người chơi (${n}/20)</h2><div class="row">${V.players.map(p=>`<span class="chip ${p.id===V.me.id?'me':''}">${esc(p.name)}${p.host?' <small>chủ phòng</small>':''}${p.id===V.me.id?' <small>bạn</small>':''}${host&&!p.host?`<button data-a="kick" data-v="${p.id}" aria-label="Mời ${esc(p.name)} ra">×</button>`:''}</span>`).join('')}</div></section>
+  ${host?settingsHost():settingsGuest()}
+  ${host&&e.length?`<div class="err">${e.map(esc).join('<br>')}</div>`:''}
+  ${host?`<button class="btn p big" data-a="start" ${e.length?'disabled':''}>Chia thẻ cho ${n} người</button>`:'<div class="banner wait">Chờ chủ phòng bắt đầu…</div>'}
+  <button class="btn" data-a="leave" style="margin-top:12px">Rời phòng</button>`;
+}
+function playV(){
+  const g=V.game,host=V.me.host,al=V.players.filter(p=>p.alive),seen=V.players.filter(p=>p.seen).length,pd=g.pending;
+  const nm=id=>(V.players.find(p=>p.id===id)||{}).name||'';
+  let h='';
+  if(pd&&pd.me)h+=`<form class="guess" data-f="guess"><h3>Bạn bị vote ra</h3><p style="margin:6px 0 12px">Bạn được đoán từ khóa chính. Đoán đúng là ${V.card&&V.card.kind==='mw'?'bạn':'phe Imposter'} thắng ngay. Gõ riêng trên máy bạn, không nói ra.</p>
+  <div class="row"><input type="text" id="gs" placeholder="Từ khóa bạn đoán" autocomplete="off" maxlength="40"><button class="btn" type="submit">Gửi</button></div>
+  <button class="btn ghost" type="button" data-a="skip" style="margin-top:10px">Bỏ lượt đoán</button></form>`;
+  else if(pd)h+=`<div class="banner wait">${esc(pd.name)} đang đoán từ khóa trên máy của mình…</div>`;
+  if(!V.me.alive&&!(pd&&pd.me))h+='<div class="banner out">Bạn đã bị loại. Đừng tiết lộ gì cho tới khi hết ván nhé.</div>';
+  if(V.card)h+=`<div class="mine">${ui.open?cardHTML(V.card):backHTML(V.me.name)}</div>`;
+  h+=`<div class="hero"><div><h2>Vòng ${g.round}</h2><div class="mut">Còn ${al.length} người${g.round===1?` · Người nói trước: <b>${esc(nm(g.first))}</b>`:''}${seen<V.players.length?` · ${seen}/${V.players.length} người đã xem thẻ`:''}</div></div>
+  ${host?`<div class="row">${g.canUndo?'<button class="btn" data-a="undo">Hoàn tác</button>':''}<button class="btn" data-a="stop">Dừng ván</button></div>`:''}</div>
+  <p class="mut" style="margin-top:0">${host?'Thảo luận và vote ngoài đời, rồi chạm vào người bị loại.':'Thảo luận và vote ngoài đời. Chủ phòng sẽ ghi người bị loại.'}</p>
+  <div class="board">${V.players.map(p=>{const first=g.round===1&&p.id===g.first&&p.alive,can=host&&p.alive&&!pd;
+    return `<button class="pl ${p.alive?'':'out'} ${ui.sel===p.id?'sel':''} ${first?'first':''}" ${can?`data-a="sel" data-v="${p.id}"`:'disabled'}><b>${esc(p.name)}${p.id===V.me.id?' (bạn)':''}</b><small>${p.alive?(first?'Nói trước':'Còn sống'):(p.role?roleName(p.role,g.mode):'Đã bị loại')}</small></button>`}).join('')}</div>`;
+  if(host&&ui.sel&&!pd){const p=V.players.find(x=>x.id===ui.sel);if(p&&p.alive)h+=`<div class="sheet"><h3 style="font-size:22px">Loại ${esc(p.name)}?</h3><p class="mut" style="margin:6px 0 0">Nếu người này được quyền đoán, máy của họ sẽ hiện ô đoán từ khóa.</p><div class="row" style="margin-top:12px"><button class="btn p" data-a="elim" data-v="${p.id}">Xác nhận loại</button><button class="btn" data-a="unsel">Hủy</button></div></div>`}
+  if(g.log.length)h+=logV(g);
+  return h;
+}
+const logV=g=>`<section class="pan" style="margin-top:14px"><h2>Diễn biến</h2><ol class="log">${g.log.map(x=>`<li>Vòng ${x.round}: ${esc(x.name)} bị loại${x.roleName?' · '+esc(x.roleName):''}${x.gtxt?' · '+esc(x.gtxt):''}</li>`).join('')}</ol></section>`;
+function endV(){
+  const g=V.game,w=g.win||{side:'none',why:'Chủ phòng đã dừng ván.'},e=g.end;
+  const T={imp:'Imposter thắng',civ:'Dân thường thắng',mw:'Mr. White thắng',none:'Ván đã dừng'};
+  return `<div class="win ${w.side}"><h2>${T[w.side]}</h2><p>${esc(w.why)}</p></div>
+  <div class="kw"><div><span class="mut">Từ khóa chính</span><b>${esc(e.main)}</b></div>${g.mode==='classic'?`<div><span class="mut">Gợi ý của Imposter</span><b>${esc(e.hint)}</b></div>`:`<div><span class="mut">Từ khóa thiểu số</span><b>${esc(e.other)}</b></div>`}<div><span class="mut">Chủ đề</span><b>${esc(e.cat)}</b></div></div>
+  <section class="pan"><h2>Lật thẻ</h2><table class="stack"><thead><tr><th>Người chơi</th><th>Vai trò</th><th>Trên thẻ</th><th>Kết cục</th></tr></thead><tbody>
+  ${V.players.map(p=>`<tr><td data-l="Người chơi"><b>${esc(p.name)}</b></td><td data-l="Vai trò">${p.role?`<span class="tag t-${p.role}">${esc(roleName(p.role,g.mode))}</span>`:'Vào sau'}</td><td data-l="Trên thẻ">${p.role==='mw'?'—':p.word?esc(p.word):p.role==='imp'?'Gợi ý: '+esc(e.hint):'—'}</td><td data-l="Kết cục">${p.alive?'Còn sống':'Bị loại'}</td></tr>`).join('')}</tbody></table></section>
+  ${g.log.length?logV(g):''}
+  ${V.me.host?`<div class="row"><button class="btn p" data-a="again">Ván mới, giữ luật</button><button class="btn" data-a="lobby">Về phòng chờ để đổi luật</button>${g.canUndo?'<button class="btn" data-a="undo">Hoàn tác lượt cuối</button>':''}</div>`:'<div class="banner wait">Chờ chủ phòng mở ván mới…</div><button class="btn" data-a="leave">Rời phòng</button>'}`;
+}
+function popV(){
+  const q=ui.pops[0];if(!q)return'';
+  const g=V.game,col=q.role||'none',last=ui.pops.length===1&&V.phase==='end';
+  return `<div class="ov"><div class="pop ${col}" role="dialog" aria-modal="true"><div class="pr">Vòng ${q.round}</div><div class="pn">${esc(q.name)}${q.pid===V.me.id?' (bạn)':''}</div><div class="px">đã bị loại</div>
+  ${q.roleName?`<div class="pi">${esc(q.roleName)}</div>`:'<div class="px" style="margin-top:12px">Vai trò được giữ kín tới cuối ván.</div>'}
+  ${q.gtxt?`<div class="px">${esc(q.gtxt)}</div>`:''}
+  <button class="btn big" data-a="popOk">${last?'Xem kết quả ván':'OK'}</button></div></div>`;
+}
+const SUB={lobby:'Phòng chờ',play:'Đang chơi',end:'Kết quả'};
+function R(){
+  const keep={};app.querySelectorAll('input[id]').forEach(i=>keep[i.id]=i.value);
+  const f=document.activeElement&&document.activeElement.id;
+  if(!V){sub.textContent='Mỗi người một máy';app.innerHTML=homeV()}
+  else{
+    sub.textContent=`Phòng ${V.code} · ${SUB[V.phase]}`;
+    const showEnd=V.phase==='end'&&!ui.pops.length;
+    app.innerHTML=(V.phase==='lobby'?lobbyV():V.phase==='play'||!showEnd?(V.game?playV():''):endV())+popV();
+  }
+  for(const k in keep){const el=document.getElementById(k);if(el)el.value=keep[k]}
+  if(f){const el=document.getElementById(f);if(el)el.focus()}
+  const q=document.getElementById('qr');
+  if(q&&window.QRCode){try{new QRCode(q,{text:link(),width:264,height:264,correctLevel:QRCode.CorrectLevel.M})}catch(e){q.remove()}}else if(q)q.remove();
+}
+function patchCfg(k,v){
+  const c=V.cfg,x={};
+  if(k==='mode'||k==='reveal')x[k]=v;else if(k==='imp'||k==='mw')x[k]=+v;else x[k]=v==='1';
+  act('config',{cfg:x});
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
+  const a=t.dataset.a,v=t.dataset.v;
+  if(a==='create'){const n=document.getElementById('yn').value.trim();if(!n){toast('Nhập tên của bạn trước.');return}C={name:n};store();
+    act('create',{name:n},()=>history.replaceState(null,'','?r='+V.code));return}
+  if(a==='show'){ui.open=true;R();if(ui.seenSent!==ui.gid){ui.seenSent=ui.gid;api('seen').catch(()=>{})}return}
+  if(a==='hide'){ui.open=false;R();return}
+  if(a==='copy'){navigator.clipboard?.writeText(link()).then(()=>toast('Đã chép link mời.'),()=>toast('Không chép được, hãy gửi mã '+V.code));return}
+  if(a==='cfg'){patchCfg(t.dataset.k,v);return}
+  if(a==='cat'){const c=V.cfg.cats;act('config',{cfg:{cats:c.includes(v)?c.filter(x=>x!==v):c.concat(v)}});return}
+  if(a==='allCats'){const all=V.cats.every(k=>V.cfg.cats.includes(k));act('config',{cfg:{cats:all?[]:V.cats.slice()}});return}
+  if(a==='rmPair'){act('rmPair',{i:+v});return}
+  if(a==='kick'){act('kick',{pid:v});return}
+  if(a==='leave'){act('leave');return}
+  if(a==='start'||a==='again'||a==='lobby'||a==='undo'||a==='stop'){act(a);return}
+  if(a==='sel'){ui.sel=ui.sel===v?null:v;R();return}
+  if(a==='unsel'){ui.sel=null;R();return}
+  if(a==='elim'){act('elim',{pid:v},()=>{ui.sel=null;R()});return}
+  if(a==='skip'){act('guess',{skip:true});return}
+  if(a==='popOk'){ui.pops.shift();R();return}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target.dataset.f;
+  if(f==='join'){const n=document.getElementById('yn').value.trim(),c=document.getElementById('rc').value.toUpperCase().replace(/[^A-Z]/g,'');
+    if(!n){toast('Nhập tên của bạn trước.');return}if(c.length!==4){toast('Mã phòng gồm 4 chữ cái.');return}
+    const same=C.code===c&&C.token;C={name:n,code:c,token:same?C.token:undefined};store();
+    act('join',{name:n},()=>history.replaceState(null,'','?r='+c));}
+  if(f==='pair'){const A=document.getElementById('ca').value,B=document.getElementById('cb').value,H=document.getElementById('ch').value;
+    act('addPair',{a:A,b:B,hint:H},()=>{['ca','cb','ch'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''})});}
+  if(f==='guess'){const t=document.getElementById('gs').value.trim();if(!t){toast('Gõ từ bạn đoán, hoặc bấm Bỏ lượt đoán.');return}act('guess',{text:t})}
+});
+if(C.code&&C.token&&(!urlCode||urlCode===C.code)){api('state',{}).then(setView).catch(e=>{toast(e.message);leaveLocal()})}else R();
+}
+</script>
+</body>
+</html>

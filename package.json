@@ -1,0 +1,6 @@
+{
+  "name": "imposter-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Game Imposter mỗi người một máy, chạy trên Vercel + Upstash Redis"
+}

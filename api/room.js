@@ -1,0 +1,253 @@
+// API duy nhất của game: POST /api/room  { action, code, token, ... }
+// Server giữ toàn bộ vai trò và từ khóa; mỗi người chỉ nhận thẻ của chính mình.
+const BANK = require('../lib/bank');
+
+const R_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const R_TOK = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const MEM = !(R_URL && R_TOK); // không có Redis: lưu tạm trong bộ nhớ (chỉ để chạy thử)
+const mem = globalThis.__imposterRooms || (globalThis.__imposterRooms = new Map());
+const TTL = 6 * 3600;
+
+async function redis(cmd) {
+  const r = await fetch(R_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${R_TOK}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(cmd),
+  });
+  const j = await r.json();
+  if (j.error) throw new Error('Redis: ' + j.error);
+  return j.result;
+}
+async function load(code) {
+  if (MEM) { const s = mem.get(code); return s ? JSON.parse(s) : null; }
+  const s = await redis(['GET', 'room:' + code]);
+  return s ? JSON.parse(s) : null;
+}
+async function save(room) {
+  room.v = (room.v || 0) + 1;
+  const s = JSON.stringify(room);
+  if (MEM) { mem.set(room.code, s); return; }
+  await redis(['SET', 'room:' + room.code, s, 'EX', TTL]);
+}
+async function lock(code) {
+  if (MEM) return async () => {};
+  const k = 'lock:' + code, id = Math.random().toString(36).slice(2);
+  for (let i = 0; i < 40; i++) {
+    if (await redis(['SET', k, id, 'NX', 'PX', 3000])) {
+      return async () => { try { if ((await redis(['GET', k])) === id) await redis(['DEL', k]); } catch (e) {} };
+    }
+    await new Promise(r => setTimeout(r, 75));
+  }
+  throw err('Phòng đang bận, thử lại.');
+}
+
+const err = (m, status = 400) => Object.assign(new Error(m), { status });
+const rid = n => { let s = ''; const a = 'abcdefghijkmnpqrstuvwxyz23456789'; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
+const genCode = () => { let s = ''; const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; for (let i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const BASECATS = [...new Set(BANK.map(x => x[0]))];
+const cleanName = n => { const t = String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (!t) throw err('Nhập tên của bạn.'); return t; };
+const newPlayer = name => ({ id: rid(6), token: rid(24), name, alive: true, role: null, word: null, seen: false });
+const defCfg = () => ({ mode: 'classic', imp: 1, mw: 0, mates: true, guess: true, reveal: 'role', showCat: false, cats: BASECATS.slice() });
+const bank = room => BANK.concat(room.custom.map(c => ['Tự thêm', c[0], c[1], c[2]]));
+const allCats = room => room.custom.length ? BASECATS.concat('Tự thêm') : BASECATS;
+const canGuess = (g, p) => p.role === 'mw' || (p.role === 'imp' && g.cfg.guess);
+const roleName = (role, mode) => role === 'mw' ? 'Mr. White' : mode === 'classic' ? (role === 'imp' ? 'Imposter' : 'Dân thường') : (role === 'imp' ? 'Imposter (keyword thiểu số)' : 'Dân thường (keyword đa số)');
+
+const okCounts = (n, imp, mw) => n - imp - mw > imp;
+function clamp(room) {
+  const c = room.cfg, n = room.players.length;
+  c.imp = Math.max(1, c.imp | 0); c.mw = Math.max(0, c.mw | 0);
+  while (!okCounts(n, c.imp, c.mw) && c.mw > 0) c.mw--;
+  while (!okCounts(n, c.imp, c.mw) && c.imp > 1) c.imp--;
+  if ((c.mw > 0 || c.guess) && c.reveal === 'hidden') c.reveal = 'role';
+  const cats = allCats(room); c.cats = c.cats.filter(x => cats.includes(x));
+}
+function applyCfg(room, x) {
+  const c = room.cfg;
+  if (x.mode === 'classic' || x.mode === 'unaware') c.mode = x.mode;
+  const n = room.players.length;
+  if (x.imp != null && Number.isFinite(+x.imp)) { c.imp = Math.max(1, Math.min(19, +x.imp | 0)); while (c.imp > 1 && !okCounts(n, c.imp, c.mw)) c.imp--; }
+  if (x.mw != null && Number.isFinite(+x.mw)) { c.mw = Math.max(0, Math.min(19, +x.mw | 0)); while (c.mw > 0 && !okCounts(n, c.imp, c.mw)) c.mw--; }
+  for (const k of ['mates', 'guess', 'showCat']) if (typeof x[k] === 'boolean') c[k] = x[k];
+  if (x.reveal === 'role' || x.reveal === 'hidden') c.reveal = x.reveal;
+  if (Array.isArray(x.cats)) c.cats = x.cats.map(String);
+  clamp(room);
+}
+function problems(room) {
+  const c = room.cfg, n = room.players.length, e = [];
+  if (n < 3) e.push('Cần ít nhất 3 người chơi.');
+  else if (!okCounts(n, c.imp, c.mw)) e.push('Dân thường phải đông hơn Imposter.');
+  if (!bank(room).some(x => c.cats.includes(x[0]))) e.push('Chọn ít nhất một chủ đề từ khóa.');
+  return e;
+}
+function deal(room) {
+  const e = problems(room); if (e.length) throw err(e.join(' '));
+  const c = room.cfg, n = room.players.length;
+  const pool = bank(room).filter(x => c.cats.includes(x[0])).map(x => ({ x, k: x[1] + '|' + x[2] }));
+  let fresh = pool.filter(o => !room.used.includes(o.k));
+  if (!fresh.length) { room.used = room.used.filter(k => !pool.some(o => o.k === k)); fresh = pool; }
+  const o = fresh[Math.floor(Math.random() * fresh.length)]; room.used.push(o.k);
+  let [cat, a, b, hint] = o.x; if (Math.random() < 0.5) [a, b] = [b, a];
+  const roles = shuffle([...Array(c.imp).fill('imp'), ...Array(c.mw).fill('mw'), ...Array(n - c.imp - c.mw).fill('civ')]);
+  room.players.forEach((p, i) => { p.role = roles[i]; p.word = roles[i] === 'civ' ? a : roles[i] === 'imp' && c.mode === 'unaware' ? b : null; p.alive = true; p.seen = false; });
+  const cand = room.players.filter(p => p.role !== 'mw');
+  room.g = { id: rid(6), cfg: JSON.parse(JSON.stringify(c)), mode: c.mode, cat, main: a, other: b, hint, round: 1,
+    first: cand[Math.floor(Math.random() * cand.length)].id, log: [], hist: [], pending: null, win: null };
+  room.phase = 'play';
+}
+function check(room) {
+  const al = room.players.filter(p => p.alive), I = al.filter(p => p.role === 'imp').length, C = al.filter(p => p.role === 'civ').length, M = al.filter(p => p.role === 'mw');
+  if (M.length && (al.length <= 2 || (I === 0 && C === 0))) return { side: 'mw', why: `${M.map(p => p.name).join(', ')} sống sót tới hai người cuối.` };
+  if (I === 0) return { side: 'civ', why: 'Toàn bộ Imposter đã bị loại.' };
+  if (I >= C) return { side: 'imp', why: `Còn ${I} Imposter và ${C} Dân thường.` };
+  return null;
+}
+const snap = room => JSON.stringify({ alive: room.players.map(p => p.alive), log: room.g.log, round: room.g.round, pending: room.g.pending, win: room.g.win, phase: room.phase });
+function eliminate(room, p, gr) {
+  const g = room.g, ok = canGuess(g, p);
+  p.alive = false; g.pending = null;
+  const shown = g.cfg.reveal === 'role';
+  g.log.push({ round: g.round, pid: p.id, name: p.name, role: shown ? p.role : null, roleName: shown ? roleName(p.role, g.mode) : null,
+    gtxt: ok && gr !== 'none' ? (gr === 'right' ? 'Đoán đúng từ khóa.' : 'Đoán sai từ khóa.') : '' });
+  let w = null;
+  if (gr === 'right' && ok) w = p.role === 'imp' ? { side: 'imp', why: `${p.name} bị vote ra nhưng đoán đúng từ khóa chính.` } : { side: 'mw', why: `${p.name} bị vote ra và đoán đúng từ khóa chính.` };
+  else w = check(room);
+  g.round++;
+  if (w) { g.win = w; room.phase = 'end'; }
+}
+
+function card(room, me) {
+  const g = room.g; if (!g || !me.role) return null;
+  const c = g.cfg, cat = c.showCat && me.role !== 'mw' ? g.cat : null;
+  if (me.role === 'mw') return { kind: 'mw', guess: true };
+  if (g.mode === 'classic' && me.role === 'imp') {
+    return { kind: 'imp', hint: g.hint, cat, mates: c.mates ? room.players.filter(p => p.role === 'imp' && p.id !== me.id).map(p => p.name) : null };
+  }
+  return { kind: g.mode === 'classic' ? 'civ' : 'word', word: me.word, cat };
+}
+function view(room, me) {
+  const g = room.g, ended = room.phase === 'end', host = me.id === room.host;
+  return {
+    v: room.v, code: room.code, phase: room.phase, mem: MEM, cats: allCats(room), custom: host ? room.custom : [], cfg: room.cfg,
+    me: { id: me.id, name: me.name, host, alive: me.alive },
+    players: room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, alive: p.alive, seen: p.seen,
+      role: ended ? p.role : (g && !p.alive && g.cfg.reveal === 'role' ? p.role : null), word: ended ? p.word : null })),
+    card: g ? card(room, me) : null,
+    game: g ? {
+      id: g.id, mode: g.mode, round: g.round, first: g.first, log: g.log, win: g.win, reveal: g.cfg.reveal, guess: g.cfg.guess,
+      imp: g.cfg.imp, mw: g.cfg.mw, canUndo: host && g.hist.length > 0,
+      pending: g.pending ? { pid: g.pending.pid, name: (room.players.find(p => p.id === g.pending.pid) || {}).name, me: g.pending.pid === me.id } : null,
+      end: ended ? { main: g.main, other: g.other, hint: g.hint, cat: g.cat } : null,
+    } : null,
+  };
+}
+
+async function handle(b) {
+  const A = b.action;
+  if (A === 'create') {
+    const name = cleanName(b.name);
+    let code = genCode();
+    for (let i = 0; i < 20 && (await load(code)); i++) code = genCode();
+    const p = newPlayer(name);
+    const room = { code, host: p.id, phase: 'lobby', cfg: defCfg(), players: [p], custom: [], used: [], g: null };
+    await save(room);
+    return { token: p.token, ...view(room, p) };
+  }
+  const code = String(b.code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  if (!code) throw err('Nhập mã phòng.');
+  if (A === 'state') {
+    const room = await load(code); if (!room) throw err('Phòng không tồn tại hoặc đã hết hạn.', 404);
+    const me = room.players.find(p => p.token === b.token); if (!me) throw err('Bạn không còn trong phòng này.', 403);
+    if (b.v && b.v === room.v) return { same: true, v: room.v };
+    return view(room, me);
+  }
+  const unlock = await lock(code);
+  try {
+    const room = await load(code); if (!room) throw err('Phòng không tồn tại hoặc đã hết hạn.', 404);
+    if (A === 'join') {
+      const again = b.token && room.players.find(p => p.token === b.token);
+      if (again) return { token: again.token, ...view(room, again) };
+      const name = cleanName(b.name);
+      if (room.phase !== 'lobby') throw err('Ván đang chơi, chờ ván sau rồi vào nhé.');
+      if (room.players.length >= 20) throw err('Phòng đã đủ 20 người.');
+      if (room.players.some(p => norm(p.name) === norm(name))) throw err('Tên này đã có người dùng trong phòng.');
+      const p = newPlayer(name); room.players.push(p); await save(room);
+      return { token: p.token, ...view(room, p) };
+    }
+    const me = room.players.find(p => p.token === b.token); if (!me) throw err('Bạn không còn trong phòng này.', 403);
+    const host = me.id === room.host, g = room.g;
+    const needHost = () => { if (!host) throw err('Chỉ chủ phòng làm được việc này.'); };
+    const needLobby = () => { if (room.phase !== 'lobby') throw err('Chỉ đổi được khi đang ở phòng chờ.'); };
+    const needPlay = () => { if (room.phase !== 'play' || !g) throw err('Ván chưa bắt đầu.'); };
+    switch (A) {
+      case 'config': needHost(); needLobby(); applyCfg(room, b.cfg || {}); break;
+      case 'addPair': {
+        needHost(); needLobby();
+        const t = [b.a, b.b, b.hint].map(x => String(x || '').trim().slice(0, 30));
+        if (t.some(x => !x)) throw err('Điền đủ từ 1, từ 2 và gợi ý.');
+        if (room.custom.length >= 60) throw err('Tối đa 60 cặp từ tự thêm.');
+        room.custom.push(t); if (!room.cfg.cats.includes('Tự thêm')) room.cfg.cats.push('Tự thêm');
+        break;
+      }
+      case 'rmPair': needHost(); needLobby(); room.custom.splice(+b.i, 1); clamp(room); break;
+      case 'kick': {
+        needHost(); needLobby();
+        if (b.pid === room.host) throw err('Không thể mời chủ phòng ra.');
+        room.players = room.players.filter(p => p.id !== b.pid); clamp(room); break;
+      }
+      case 'leave': {
+        if (room.phase === 'play') throw err('Không rời phòng được khi ván đang chơi.');
+        room.players = room.players.filter(p => p.id !== me.id);
+        if (host && room.players.length) room.host = room.players[0].id;
+        clamp(room); await save(room); return { left: true };
+      }
+      case 'start': needHost(); if (room.phase === 'play') throw err('Ván đang diễn ra.'); deal(room); break;
+      case 'seen': if (g) me.seen = true; break;
+      case 'elim': {
+        needHost(); needPlay();
+        if (g.pending) throw err('Đang chờ người bị loại đoán từ khóa.');
+        const p = room.players.find(x => x.id === b.pid && x.alive); if (!p) throw err('Người chơi này không còn trong ván.');
+        g.hist.push(snap(room));
+        if (canGuess(g, p)) g.pending = { pid: p.id }; else eliminate(room, p, 'none');
+        break;
+      }
+      case 'guess': {
+        needPlay();
+        if (!g.pending || g.pending.pid !== me.id) throw err('Bạn không ở lượt đoán.');
+        const t = norm(b.text);
+        eliminate(room, me, !b.skip && t && t === norm(g.main) ? 'right' : 'wrong');
+        break;
+      }
+      case 'undo': {
+        needHost(); if (!g || !g.hist.length) throw err('Không có gì để hoàn tác.');
+        const h = JSON.parse(g.hist.pop());
+        room.players.forEach((p, i) => { p.alive = h.alive[i] !== false; });
+        Object.assign(g, { log: h.log, round: h.round, pending: h.pending, win: h.win }); room.phase = h.phase;
+        break;
+      }
+      case 'stop': needHost(); needPlay(); g.hist.push(snap(room)); g.pending = null; room.phase = 'end'; break;
+      case 'again': needHost(); deal(room); break;
+      case 'lobby': needHost(); room.phase = 'lobby'; room.g = null; room.players.forEach(p => { p.alive = true; p.role = null; p.word = null; p.seen = false; }); clamp(room); break;
+      default: throw err('Thao tác không hợp lệ.');
+    }
+    await save(room);
+    return view(room, me);
+  } finally { await unlock(); }
+}
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') { res.statusCode = 405; res.end(JSON.stringify({ error: 'Chỉ nhận POST.' })); return; }
+  let b = req.body;
+  if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
+  try {
+    const out = await handle(b || {});
+    res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(out));
+  } catch (e) {
+    res.statusCode = e.status || 500; res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ error: e.status ? e.message : 'Lỗi máy chủ: ' + e.message }));
+  }
+};
+module.exports._handle = handle;
