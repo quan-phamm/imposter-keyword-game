@@ -9,7 +9,7 @@ Game Imposter mỗi người một điện thoại. Một người tạo phòng,
 ## Đưa lên Vercel
 
 1. Vào [vercel.com/new](https://vercel.com/new), chọn **Import** repo này. Framework Preset: **Other**. Không cần lệnh build. Bấm **Deploy**.
-2. Trong project vừa tạo, mở tab **Storage** → **Create Database** → chọn **Upstash for Redis** (gói Free) → **Connect** vào project này.
+2. Trong project vừa tạo, mở tab **Storage** → **Create Database** → chọn **Upstash for Redis** (gói Free). Primary Region: **Singapore (ap-southeast-1)**, để trống Read Regions (API đã được đặt chạy ở Singapore `sin1` trong `vercel.json`). Rồi **Connect** vào project này.
    Vercel tự thêm biến môi trường `KV_REST_API_URL` và `KV_REST_API_TOKEN`.
 3. Mở tab **Deployments** → bấm **Redeploy** bản mới nhất để API nhận biến môi trường.
 4. Mở link `…vercel.app`, tạo phòng. Nếu vẫn thấy cảnh báo "chưa kết nối Redis", kiểm tra lại bước 2–3.
