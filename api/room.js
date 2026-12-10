@@ -66,7 +66,7 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const BASECATS = [...new Set(BANK.map(x => x[0]))];
 const cleanName = n => { const t = String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (!t) throw err('Nhập tên của bạn.'); return t; };
 const newPlayer = name => ({ id: rid(6), token: rid(24), name, alive: true, role: null, word: null, seen: false });
-const defCfg = () => ({ mode: 'classic', imp: 1, mw: 0, mates: true, guess: true, reveal: 'role', showCat: false, cats: BASECATS.slice() });
+const defCfg = () => ({ mode: 'classic', imp: 1, mw: 0, mates: true, guess: true, reveal: 'role', showCat: false, vote: 'public', cats: BASECATS.slice() });
 const bank = room => BANK.concat(room.custom.map(c => ['Tự thêm', c[0], c[1], c[2]]));
 const allCats = room => room.custom.length ? BASECATS.concat('Tự thêm') : BASECATS;
 const canGuess = (g, p) => p.role === 'mw' || (p.role === 'imp' && g.cfg.guess);
@@ -89,6 +89,7 @@ function applyCfg(room, x) {
   if (x.mw != null && Number.isFinite(+x.mw)) { c.mw = Math.max(0, Math.min(19, +x.mw | 0)); while (c.mw > 0 && !okCounts(n, c.imp, c.mw)) c.mw--; }
   for (const k of ['mates', 'guess', 'showCat']) if (typeof x[k] === 'boolean') c[k] = x[k];
   if (x.reveal === 'role' || x.reveal === 'hidden') c.reveal = x.reveal;
+  if (['public', 'secret', 'offline'].includes(x.vote)) c.vote = x.vote;
   if (Array.isArray(x.cats)) c.cats = x.cats.map(String);
   clamp(room);
 }
@@ -111,7 +112,7 @@ function deal(room) {
   room.players.forEach((p, i) => { p.role = roles[i]; p.word = roles[i] === 'civ' ? a : roles[i] === 'imp' && c.mode === 'unaware' ? b : null; p.alive = true; p.seen = false; });
   const cand = room.players.filter(p => p.role !== 'mw');
   room.g = { id: rid(6), cfg: JSON.parse(JSON.stringify(c)), mode: c.mode, cat, main: a, other: b, hint, round: 1,
-    first: cand[Math.floor(Math.random() * cand.length)].id, log: [], hist: [], pending: null, win: null };
+    first: cand[Math.floor(Math.random() * cand.length)].id, log: [], hist: [], pending: null, win: null, vote: null, lastVote: null };
   room.phase = 'play';
 }
 function check(room) {
@@ -121,7 +122,27 @@ function check(room) {
   if (I >= C) return { side: 'imp', why: `Còn ${I} Imposter và ${C} Dân thường.` };
   return null;
 }
-const snap = room => JSON.stringify({ alive: room.players.map(p => p.alive), log: room.g.log, round: room.g.round, pending: room.g.pending, win: room.g.win, phase: room.phase });
+const snap = room => JSON.stringify({ alive: room.players.map(p => p.alive), log: room.g.log, round: room.g.round, pending: room.g.pending, win: room.g.win, phase: room.phase, vote: room.g.vote || null, lastVote: room.g.lastVote || null });
+const voteMode = g => g.cfg.vote || 'public';
+function closeVote(room) {
+  const g = room.g, v = g.vote, al = room.players.filter(p => p.alive);
+  g.hist.push(snap(room));
+  const tally = new Map(al.map(p => [p.id, 0]));
+  for (const [from, to] of Object.entries(v.ballots)) if (tally.has(to) && al.some(p => p.id === from)) tally.set(to, tally.get(to) + 1);
+  const rows = [...tally].map(([id, n]) => ({ id, name: room.players.find(p => p.id === id).name, n })).filter(r => r.n > 0).sort((a, b) => b.n - a.n);
+  const max = rows.length ? rows[0].n : 0, top = rows.filter(r => r.n === max);
+  const nameOf = id => (room.players.find(p => p.id === id) || {}).name;
+  g.lastVote = { round: g.round, mode: voteMode(g), tally: rows, cast: Object.keys(v.ballots).length, total: al.length,
+    skips: Object.values(v.ballots).filter(t => t === 'skip').length,
+    ballots: voteMode(g) === 'public' ? al.map(p => ({ from: p.name, to: v.ballots[p.id] === undefined ? null : v.ballots[p.id] === 'skip' ? 'skip' : nameOf(v.ballots[p.id]) })) : null,
+    outcome: max === 0 ? 'none' : top.length > 1 ? 'tie' : 'elim', tied: top.length > 1 ? top.map(r => r.id) : null, out: top.length === 1 && max > 0 ? top[0].id : null };
+  g.vote = null;
+  if (g.lastVote.outcome === 'none') { g.log.push({ type: 'none', round: g.round, text: 'Không ai bị vote. Không ai bị loại.' }); g.round++; }
+  else if (g.lastVote.outcome === 'elim') {
+    const p = room.players.find(x => x.id === g.lastVote.out);
+    if (canGuess(g, p)) g.pending = { pid: p.id }; else eliminate(room, p, 'none');
+  }
+}
 function eliminate(room, p, gr) {
   const g = room.g, ok = canGuess(g, p);
   p.alive = false; g.pending = null;
@@ -144,6 +165,11 @@ function card(room, me) {
   }
   return { kind: g.mode === 'classic' ? 'civ' : 'word', word: me.word, cat };
 }
+function counts(room, showAlive) {
+  const t = { civ: 0, imp: 0, mw: 0 }, a = { civ: 0, imp: 0, mw: 0 };
+  for (const p of room.players) if (p.role) { t[p.role]++; if (p.alive) a[p.role]++; }
+  return { total: t, alive: showAlive ? a : null };
+}
 function view(room, me) {
   const g = room.g, ended = room.phase === 'end', host = me.id === room.host;
   return {
@@ -154,7 +180,10 @@ function view(room, me) {
     card: g ? card(room, me) : null,
     game: g ? {
       id: g.id, mode: g.mode, round: g.round, first: g.first, log: g.log, win: g.win, reveal: g.cfg.reveal, guess: g.cfg.guess,
-      imp: g.cfg.imp, mw: g.cfg.mw, canUndo: host && g.hist.length > 0,
+      imp: g.cfg.imp, mw: g.cfg.mw, canUndo: host && g.hist.length > 0, voteMode: voteMode(g),
+      counts: counts(room, ended || g.cfg.reveal === 'role'),
+      vote: g.vote ? { cands: g.vote.cands, voted: Object.keys(g.vote.ballots), my: g.vote.ballots[me.id] || null, need: room.players.filter(p => p.alive).length } : null,
+      lastVote: g.lastVote || null,
       pending: g.pending ? { pid: g.pending.pid, name: (room.players.find(p => p.id === g.pending.pid) || {}).name, me: g.pending.pid === me.id } : null,
       end: ended ? { main: g.main, other: g.other, hint: g.hint, cat: g.cat } : null,
     } : null,
@@ -225,6 +254,7 @@ async function handle(b) {
       case 'elim': {
         needHost(); needPlay();
         if (g.pending) throw err('Đang chờ người bị loại đoán từ khóa.');
+        g.vote = null;
         const p = room.players.find(x => x.id === b.pid && x.alive); if (!p) throw err('Người chơi này không còn trong ván.');
         g.hist.push(snap(room));
         if (canGuess(g, p)) g.pending = { pid: p.id }; else eliminate(room, p, 'none');
@@ -241,7 +271,39 @@ async function handle(b) {
         needHost(); if (!g || !g.hist.length) throw err('Không có gì để hoàn tác.');
         const h = JSON.parse(g.hist.pop());
         room.players.forEach((p, i) => { p.alive = h.alive[i] !== false; });
-        Object.assign(g, { log: h.log, round: h.round, pending: h.pending, win: h.win }); room.phase = h.phase;
+        Object.assign(g, { log: h.log, round: h.round, pending: h.pending, win: h.win, vote: h.vote || null, lastVote: h.lastVote || null }); room.phase = h.phase;
+        break;
+      }
+      case 'voteStart': {
+        needHost(); needPlay();
+        if (voteMode(g) === 'offline') throw err('Ván này vote ngoài đời.');
+        if (g.pending) throw err('Đang chờ người bị loại đoán từ khóa.');
+        if (g.vote) throw err('Đang vote rồi.');
+        const lv = g.lastVote, re = b.revote && lv && lv.outcome === 'tie' && lv.round === g.round ? lv.tied.filter(id => room.players.some(p => p.id === id && p.alive)) : null;
+        g.vote = { round: g.round, cands: re, ballots: {} }; g.lastVote = null;
+        break;
+      }
+      case 'vote': {
+        needPlay();
+        const v = g.vote; if (!v) throw err('Chưa mở vote.');
+        if (!me.alive) throw err('Bạn đã bị loại nên không vote được.');
+        const t = String(b.target || '');
+        if (t !== 'skip') {
+          if (t === me.id) throw err('Không tự vote cho mình được.');
+          if (!room.players.some(p => p.id === t && p.alive)) throw err('Người này không còn trong ván.');
+          if (v.cands && !v.cands.includes(t)) throw err('Vòng vote lại chỉ chọn trong những người hòa phiếu.');
+        }
+        v.ballots[me.id] = t;
+        if (room.players.filter(p => p.alive).every(p => v.ballots[p.id] !== undefined)) closeVote(room);
+        break;
+      }
+      case 'voteClose': needHost(); needPlay(); if (!g.vote) throw err('Chưa mở vote.'); closeVote(room); break;
+      case 'voteCancel': needHost(); needPlay(); g.vote = null; break;
+      case 'voteSkip': {
+        needHost(); needPlay();
+        const lv = g.lastVote; if (!lv || lv.outcome !== 'tie' || lv.round !== g.round) throw err('Không có vòng hòa phiếu để bỏ qua.');
+        g.hist.push(snap(room));
+        g.log.push({ type: 'none', round: g.round, text: 'Hòa phiếu. Không ai bị loại.' }); lv.resolved = true; g.round++;
         break;
       }
       case 'stop': needHost(); needPlay(); g.hist.push(snap(room)); g.pending = null; room.phase = 'end'; break;

@@ -2,7 +2,8 @@
 
 Game Imposter mỗi người một điện thoại. Một người tạo phòng, những người khác vào bằng mã 4 chữ hoặc quét QR. Thảo luận và vote diễn ra ngoài đời; chủ phòng ghi ai bị loại, người bị loại tự gõ từ đoán trên máy mình, app lo chia thẻ và tính thắng thua.
 
-- `index.html`: giao diện (một file, không cần build).
+- `index.html`: bản online, mỗi người một máy (một file, không cần build).
+- `local.html`: bản chơi trên một máy, chuyền tay để xem thẻ. Không cần mạng hay Redis.
 - `api/room.js`: API duy nhất. Server giữ toàn bộ vai trò và từ khóa; mỗi máy chỉ nhận thẻ của chính mình.
 - `lib/bank.js`: bộ từ khóa `[chủ đề, từ 1, từ 2, gợi ý]`. Thêm hoặc sửa cặp từ ở đây.
 
@@ -32,4 +33,6 @@ vercel dev
 - Imposter được đoán từ khóa khi bị vote ra: bật/tắt.
 - Popup khi bị loại: công khai vai trò, hoặc giữ kín (chỉ dùng được khi không ai được đoán).
 - Dân thường luôn phải đông hơn Imposter lúc bắt đầu.
+- Vote: công khai (chốt xong thấy ai vote ai), ẩn danh (chỉ thấy số phiếu), hoặc ngoài đời (chủ phòng ghi). Hòa phiếu: vote lại giữa những người hòa, hoặc bỏ qua vòng đó.
+- Bàn chơi luôn hiện tổng số mỗi vai; số còn lại chỉ hiện khi ván công khai vai trò người bị loại.
 - Imposter thắng khi số Imposter còn sống ≥ số Dân thường còn sống; Dân thường thắng khi hết Imposter.

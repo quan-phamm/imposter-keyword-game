@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imposter chơi một máy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE party game, chơi quanh bàn, to và rõ
+   IDEA thẻ bài bí mật úp mặt được chuyền tay, như bộ bài Ma Sói in sẵn
+   PICTURE thẻ đỏ có nhân vật trùm mũ, lật ra là từ khóa cỡ lớn
+   COLOUR nền trắng ấm / đêm tím than, đỏ son chủ đạo, vàng nhấn, mực gần đen
+   TYPE Be Vietnam Pro 800 + Be Vietnam Pro
+   LAYOUT một cột 760px; bàn chơi là lưới thẻ tên, bảng loại người trượt lên phía dưới */
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f5,#141218);--ink:light-dark(#1c1a22,#f3eff4);--mut:light-dark(#69636e,#aaa3b0);--pan:light-dark(#fff,#1f1c26);--line:light-dark(#e7e0d9,#36313e);--red:#d92d27;--red2:#a91d19;--yel:#ffc83a;--blue:light-dark(#2357c6,#7aa2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--red);color:#fff;padding:14px max(5vw,16px)}
+.top .in{max-width:760px;margin:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:28px}
+.top span{opacity:.85;font-size:14px;margin-left:auto}
+.top .sw2{color:#fff;font-size:14px;font-weight:600;border:2px solid rgba(255,255,255,.6);border-radius:999px;padding:6px 12px;text-decoration:none}
+.cnt{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px;margin-bottom:14px}
+.cnt div{border-radius:14px;padding:10px 12px;color:#fff}
+.cnt span{display:block;font-size:13px;opacity:.9}
+.cnt b{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.cnt small{font-size:16px;opacity:.75;font-weight:600}
+.c-civ{background:#1f6fd1}.c-imp{background:var(--red)}.c-mw{background:#2b2833}
+.wrap{max-width:760px;margin:auto;padding:20px max(4vw,16px) 60px}
+.pan{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.pan h2{font-size:20px;margin-bottom:10px}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 6px 6px 14px;min-height:40px}
+.chip button{border:0;background:none;width:30px;height:30px;border-radius:50%;font-size:18px;line-height:1}
+.chip button:hover{background:var(--line)}
+.tg{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px}
+.tg.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=text]{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px;flex:1 1 140px}
+select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;min-height:44px;font-size:16px;max-width:100%}
+.btn{border:0;border-radius:12px;padding:12px 18px;min-height:46px;font-weight:600;background:var(--line)}
+.btn.p{background:var(--red);color:#fff}
+.btn.p:hover{background:var(--red2)}
+.btn.k{background:var(--ink);color:var(--bg)}
+.btn.big{width:100%;font-size:18px;padding:16px;font-weight:800}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mode{position:relative;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:14px 44px 14px 14px;transition:background .15s}
+.mode:not(:disabled):not(.on):hover{border-color:var(--ink)}
+.mode b{display:block;font-size:17px}
+.mode:disabled{opacity:.5;cursor:not-allowed}
+.mode.on{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 8px 18px -10px var(--red)}
+.mode.on .mut{color:rgba(255,255,255,.9)}
+.mode::after{content:"";position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:50%;border:2px solid var(--line)}
+.mode.on::after{content:"✓";border-color:#fff;background:#fff;color:var(--red);display:grid;place-items:center;font-weight:800;font-size:13px;line-height:1}
+.step{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0}
+.st{display:flex;align-items:center;gap:6px}
+.st button:disabled{opacity:.35;cursor:not-allowed}
+.st button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:20px}
+.st output{width:2.2em;text-align:center;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.sw{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.sw:first-of-type{border-top:0}
+.sw input{width:22px;height:22px;accent-color:var(--red);flex:none}
+.err{background:color-mix(in srgb,var(--red) 12%,var(--pan));border:1px solid var(--red);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.sum{font-weight:600}
+@media(max-width:520px){.modes{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.stage{display:grid;justify-items:center;gap:16px;padding-top:6px}
+.dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.d{background:var(--red)}
+.dots i.c{background:var(--ink)}
+.card{width:min(340px,100%);aspect-ratio:3/4;border-radius:22px;position:relative;overflow:hidden;box-shadow:0 14px 30px -14px rgba(0,0,0,.45)}
+.back{background:var(--red);color:#fff;display:grid;grid-template-rows:1fr auto;padding:18px}
+.back svg{width:100%;height:100%}
+.back .who{font-size:15px;opacity:.9}
+.back .nm{font-size:clamp(28px,8vw,40px);font-weight:800;line-height:1.05;overflow-wrap:anywhere}
+.front{background:var(--pan);border:3px solid var(--red);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:22px;gap:6px;animation:flip .35s ease-out}
+@keyframes flip{from{transform:rotateY(80deg)}to{transform:none}}
+.front .role{font-weight:800;font-size:20px;color:var(--red);margin:0}
+.front .lbl{margin:10px 0 0;color:var(--mut);font-size:14px}
+.front .word{margin:0;font-size:clamp(30px,9vw,46px);font-weight:800;line-height:1.05;overflow-wrap:anywhere}
+.front .note{margin:8px 0 0;font-size:15px;color:var(--mut)}
+.front .cat{margin:0;font-size:13px;background:var(--yel);color:#1c1a22;border-radius:999px;padding:3px 10px}
+.front .fn{font-size:14px;color:var(--mut);margin:0 0 6px}
+</style>
+<style>
+.hero{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.hero h2{font-size:clamp(26px,6vw,36px)}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.pl{border:2px solid color-mix(in srgb,var(--blue) 35%,var(--line));background:color-mix(in srgb,var(--blue) 9%,var(--pan));border-radius:14px;padding:14px 12px;text-align:left;min-height:76px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.pl b{font-size:18px;overflow-wrap:anywhere}
+.pl small{color:var(--mut);font-size:13px}
+.pl:not(.out) small::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#1fa463;margin-right:6px;vertical-align:1px}
+.pl:not(.out):not(.sel):hover{border-color:var(--blue)}
+.pl.first{background:var(--yel);border-color:var(--yel);color:#1c1a22}
+.pl.first small{color:#1c1a22}
+.pl.sel{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 8px 18px -10px var(--red);transform:translateY(-2px)}
+.pl.sel small{color:#fff}
+.pl.sel small::before{background:#fff}
+.pl.out{background:transparent;border:2px dashed var(--line);color:var(--mut);text-decoration:line-through;cursor:default}
+.sheet{position:sticky;bottom:12px;background:var(--pan);border:2px solid var(--red);border-radius:18px;padding:16px;margin-top:14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.35)}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:6px;margin:10px 0}
+.seg button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:6px}
+.seg button.on{background:var(--ink);color:var(--bg);font-weight:800}
+.pop .seg button{background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.45);color:inherit;font-weight:600}
+.pop .seg button.on{background:var(--yel);border-color:var(--yel);color:#1c1a22;font-weight:800}
+.pop .seg button.on::before{content:"✓ "}
+.toast{background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.toast button{background:none;border:0;color:inherit;font-size:20px;width:36px;height:36px}
+.log{margin:0;padding-left:20px}
+.log li{margin:4px 0}
+details summary{cursor:pointer;color:var(--blue);margin-top:6px}
+.ov{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 92%,transparent);display:grid;place-items:center;padding:16px;z-index:5;overflow:auto}
+.pop{width:min(380px,100%);border-radius:24px;padding:28px 22px 20px;text-align:center;color:#fff;background:#2b2833;box-shadow:0 20px 40px -16px rgba(0,0,0,.5);animation:pop .3s ease-out}
+.pop.imp{background:var(--red)}.pop.civ{background:#1f6fd1}.pop.mw{background:#2b2833}.pop.none{background:var(--ink);color:var(--bg)}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.pop .pr{font-size:14px;opacity:.8}
+.pop .pn{font-size:clamp(34px,10vw,48px);font-weight:800;line-height:1.05;overflow-wrap:anywhere;margin-top:6px}
+.pop .px{font-size:17px;opacity:.9}
+.pop .pi{display:inline-block;margin:16px 0 6px;font-size:22px;font-weight:800;background:rgba(255,255,255,.18);border-radius:999px;padding:8px 18px}
+.pop.none .pi{background:color-mix(in srgb,var(--bg) 18%,transparent)}
+.pop .btn{margin-top:18px;background:#fff;color:#1c1a22}
+.ov .box{width:min(420px,100%);display:grid;gap:12px;justify-items:center}
+</style>
+<style>
+.win{border-radius:20px;padding:26px 22px;color:#fff;background:var(--red);margin-bottom:14px}
+.win.civ{background:#1f6fd1}
+.win.mw{background:#2b2833}
+.win.none{background:#6b6670}
+.win h2{font-size:clamp(32px,8vw,48px)}
+.win p{margin:8px 0 0;font-size:17px}
+.kw{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin-bottom:14px}
+.kw div{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kw b{display:block;font-size:24px;font-weight:800}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.t-imp{background:var(--red);color:#fff}.t-civ{background:#1f6fd1;color:#fff}.t-mw{background:#2b2833;color:#fff}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut)}}
+</style>
+<header class="top"><div class="in"><h1>Imposter</h1><span id="sub">Thiết lập ván</span><a class="sw2" href="/">Chơi online</a></div></header>
+<main class="wrap" id="app"><p class="mut">Đang tải…</p></main>
+<script>
+{
+const BANK=[
+['Đồ ăn','Phở','Bún bò','Nước dùng'],['Đồ ăn','Bánh mì','Bánh bao','Bột mì'],['Đồ ăn','Trà sữa','Cà phê sữa','Ống hút'],['Đồ ăn','Gỏi cuốn','Chả giò','Bánh tráng'],['Đồ ăn','Lẩu','Đồ nướng','Bếp'],['Đồ ăn','Kem','Chè','Ngọt'],['Đồ ăn','Sushi','Kimbap','Rong biển'],['Đồ ăn','Cơm tấm','Cơm gà','Đĩa'],
+['Địa điểm','Bệnh viện','Phòng khám','Chờ đợi'],['Địa điểm','Sân bay','Ga tàu','Hành lý'],['Địa điểm','Rạp chiếu phim','Nhà hát','Ghế ngồi'],['Địa điểm','Bãi biển','Hồ bơi','Đồ bơi'],['Địa điểm','Thư viện','Nhà sách','Trang giấy'],['Địa điểm','Chợ','Siêu thị','Giỏ'],['Địa điểm','Đà Lạt','Sa Pa','Lạnh'],['Địa điểm','Hội An','Huế','Phố cổ'],
+['Đồ vật','Điện thoại','Máy tính bảng','Màn hình'],['Đồ vật','Bàn chải đánh răng','Lược','Buổi sáng'],['Đồ vật','Ô','Áo mưa','Ướt'],['Đồ vật','Gối','Chăn','Giường'],['Đồ vật','Đồng hồ','Lịch','Thời gian'],['Đồ vật','Chìa khóa','Mật khẩu','Mở'],['Đồ vật','Gương','Cửa sổ','Kính'],
+['Động vật','Chó','Mèo','Thú cưng'],['Động vật','Hổ','Sư tử','Rừng'],['Động vật','Cá heo','Cá mập','Biển'],['Động vật','Gà','Vịt','Trứng'],['Động vật','Voi','Hươu cao cổ','Sở thú'],['Động vật','Ong','Bướm','Hoa'],
+['Nghề nghiệp','Bác sĩ','Y tá','Áo trắng'],['Nghề nghiệp','Giáo viên','Gia sư','Bài tập'],['Nghề nghiệp','Đầu bếp','Bồi bàn','Nhà hàng'],['Nghề nghiệp','Phi công','Tiếp viên hàng không','Đồng phục'],['Nghề nghiệp','Cảnh sát','Bảo vệ','Còi'],['Nghề nghiệp','Ca sĩ','Diễn viên','Sân khấu'],
+['Hoạt động','Bơi','Lặn','Nước'],['Hoạt động','Karaoke','Đi concert','Micro'],['Hoạt động','Cắm trại','Leo núi','Ngoài trời'],['Hoạt động','Đám cưới','Sinh nhật','Bánh kem'],['Hoạt động','Tết','Trung thu','Lễ hội'],['Hoạt động','Du lịch','Công tác','Vali'],
+['Thể thao','Bóng đá','Bóng rổ','Đội'],['Thể thao','Cầu lông','Tennis','Vợt'],['Thể thao','Yoga','Gym','Tập luyện'],['Thể thao','Cờ vua','Cờ tướng','Nước đi'],['Thể thao','Chạy bộ','Đạp xe','Đường'],
+['Mạng & app','Facebook','Instagram','Bài đăng'],['Mạng & app','Grab','Taxi','Tài xế'],['Mạng & app','Netflix','YouTube','Xem'],['Mạng & app','Email','Tin nhắn','Gửi'],['Mạng & app','Wifi','4G','Sóng'],
+['Công sở','Deadline','Báo cáo','Gấp'],['Công sở','Sếp','Đồng nghiệp','Văn phòng'],['Công sở','Lương','Thưởng','Cuối tháng'],['Công sở','Nghỉ phép','Làm từ xa','Lịch']];
+const BASECATS=[...new Set(BANK.map(x=>x[0]))];
+const KEY='imposter-local-v1';
+const app=document.getElementById('app'),sub=document.getElementById('sub');
+const MASK='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><pattern id="pt" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M10 2 18 10 10 18 2 10Z" fill="#fff" opacity=".08"/></pattern></defs><rect width="200" height="200" fill="url(#pt)"/><ellipse cx="100" cy="186" rx="70" ry="9" fill="#000" opacity=".2"/><path d="M30 186C30 120 55 88 100 88s70 32 70 98Z" fill="#1c1a22"/><path d="M100 18c-38 0-58 30-58 66 0 30 18 52 58 52s58-22 58-52c0-36-20-66-58-66Z" fill="#1c1a22"/><path d="M100 34c-26 0-40 22-40 50 0 24 14 40 40 40s40-16 40-40c0-28-14-50-40-50Z" fill="#2e2a35"/><path d="M60 84c0-28 14-50 40-50-18 6-30 26-30 50Z" fill="#fff" opacity=".08"/><ellipse cx="84" cy="88" rx="9" ry="5" fill="#ffc83a"/><ellipse cx="116" cy="88" rx="9" ry="5" fill="#ffc83a"/><text x="100" y="168" text-anchor="middle" font-size="44" font-weight="800" fill="#d92d27" font-family="Be Vietnam Pro,sans-serif">?</text></svg>';
+let S;
+const def=()=>({screen:'setup',cfg:{names:['An','Bình','Chi','Dũng','Hà','Khoa'],mode:'classic',imp:1,mw:0,mates:true,guess:true,reveal:'role',showCat:false,cats:BASECATS.slice()},custom:[],used:[],g:null,ui:{}});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+const bank=()=>BANK.concat(S.custom.map(c=>['Tự thêm',c[0],c[1],c[2]]));
+const allCats=()=>S.custom.length?BASECATS.concat('Tự thêm'):BASECATS;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const roleName=(p,mode)=>p.role==='mw'?'Mr. White':mode==='classic'?(p.role==='imp'?'Imposter':'Dân thường'):(p.role==='imp'?'Imposter (keyword thiểu số)':'Dân thường (keyword đa số)');
+const tagCls=r=>'tag t-'+r;
+
+const ok3=(imp,mw)=>{const civ=S.cfg.names.length-imp-mw;return civ>imp};
+const canInc=v=>v==='imp'?ok3(S.cfg.imp+1,S.cfg.mw):ok3(S.cfg.imp,S.cfg.mw+1);
+const maxImp=()=>{let k=1;while(ok3(k+1,S.cfg.mw))k++;return k};
+function clamp(){const c=S.cfg;if(c.reveal==='word')c.reveal='role';while(!ok3(c.imp,c.mw)&&c.mw>0)c.mw--;while(!ok3(c.imp,c.mw)&&c.imp>1)c.imp--}
+function problems(){
+  const c=S.cfg,n=c.names.length,civ=n-c.imp-c.mw,e=[];
+  if(n<3)e.push('Cần ít nhất 3 người chơi.');
+  if(new Set(c.names.map(norm)).size!==n)e.push('Có tên người chơi bị trùng.');
+  if(civ<=c.imp)e.push(`Số Dân thường (${civ}) phải nhiều hơn số Imposter (${c.imp}), nếu không Imposter thắng ngay từ đầu.`);
+  if(!bank().some(x=>c.cats.includes(x[0])))e.push('Chọn ít nhất một chủ đề từ khóa.');
+  return e;
+}
+function deal(){
+  const c=S.cfg,n=c.names.length;
+  const pool=bank().filter(x=>c.cats.includes(x[0])).map(x=>({x,k:x[1]+'|'+x[2]}));
+  let fresh=pool.filter(o=>!S.used.includes(o.k));
+  if(!fresh.length){S.used=S.used.filter(k=>!pool.some(o=>o.k===k));fresh=pool}
+  const o=fresh[Math.floor(Math.random()*fresh.length)];S.used.push(o.k);
+  let [cat,a,b,hint]=o.x;if(Math.random()<.5)[a,b]=[b,a];
+  const roles=shuffle([...Array(c.imp).fill('imp'),...Array(c.mw).fill('mw'),...Array(n-c.imp-c.mw).fill('civ')]);
+  const players=c.names.map((name,i)=>({name,role:roles[i],word:roles[i]==='civ'?a:roles[i]==='imp'&&c.mode==='unaware'?b:null,alive:true}));
+  const cand=players.filter(p=>p.role!=='mw');
+  S.g={cfg:JSON.parse(JSON.stringify(c)),mode:c.mode,cat,main:a,other:b,hint,players,idx:0,open:false,log:[],hist:[],win:null,first:cand[Math.floor(Math.random()*cand.length)].name,round:1};
+  S.ui={};S.screen='deal';
+}
+function secret(p){
+  const g=S.g,c=g.cfg;let h='';
+  if(p.role==='mw')h=`<p class="role">Bạn là Mr. White</p><p class="note">Bạn không có từ khóa, gợi ý hay chủ đề. Nghe người khác mô tả rồi hòa vào. Bạn thắng nếu sống tới khi chỉ còn hai người, hoặc bị vote ra rồi đoán đúng từ khóa chính.</p>`;
+  else if(g.mode==='classic'&&p.role==='imp'){
+    const m=g.players.filter(q=>q.role==='imp'&&q!==p).map(q=>q.name);
+    h=`<p class="role">Bạn là Imposter</p><p class="lbl">Gợi ý</p><p class="word">${esc(g.hint)}</p>${c.mates?`<p class="note">${m.length?'Đồng đội: '+esc(m.join(', ')):'Bạn là Imposter duy nhất.'}</p>`:''}`;
+  }else h=(g.mode==='classic'?'<p class="role">Bạn là Dân thường</p>':'')+`<p class="lbl">Từ khóa của bạn</p><p class="word">${esc(p.word)}</p>`;
+  if(c.showCat&&p.role!=='mw')h=`<p class="cat">Chủ đề: ${esc(g.cat)}</p>`+h;
+  return `<div class="card front"><p class="fn">${esc(p.name)}</p>${h}</div>`;
+}
+const back=(name,label)=>`<div class="card back">${MASK}<div><div class="who">${label}</div><div class="nm">${esc(name)}</div></div></div>`;
+
+function check(){
+  const g=S.g,al=g.players.filter(p=>p.alive),I=al.filter(p=>p.role==='imp').length,C=al.filter(p=>p.role==='civ').length,M=al.filter(p=>p.role==='mw');
+  if(M.length&&(al.length<=2||(I===0&&C===0)))return{side:'mw',why:`${M.map(p=>p.name).join(', ')} sống sót tới hai người cuối.`};
+  if(I===0)return{side:'civ',why:'Toàn bộ Imposter đã bị loại.'};
+  if(I>=C)return{side:'imp',why:`Còn ${I} Imposter và ${C} Dân thường.`};
+  return null;
+}
+function elim(){
+  const g=S.g,u=S.ui,p=g.players[u.sel];if(!p||!p.alive)return;
+  g.hist.push(JSON.stringify({players:g.players,log:g.log,round:g.round}));
+  p.alive=false;
+  const ok=canGuess(g,p),gr=ok?(u.gr||'wrong'):'none',rv=g.cfg.reveal;
+  let info=rv==='role'?roleName(p,g.mode):rv==='word'?(p.role==='mw'?'Không có từ khóa':p.word?'Từ khóa: '+p.word:'Gợi ý: '+g.hint):null;
+  let gtxt=ok?`Đoán từ khóa ${gr==='right'?'đúng':'sai'}.`:'';
+  g.log.push(`Vòng ${g.round}: ${p.name} bị loại.`+(info?` ${rv==='role'?'Vai trò: ':'Thẻ: '}${info}.`:'')+(gtxt?' '+gtxt:''));
+  let w=null;
+  if(gr==='right'&&ok)w=p.role==='imp'?{side:'imp',why:`${p.name} bị vote ra nhưng đoán đúng từ khóa chính.`}:{side:'mw',why:`${p.name} bị vote ra và đoán đúng từ khóa chính.`};
+  else w=check();
+  S.ui={pop:{name:p.name,role:p.role,kind:rv,info,gtxt,win:!!w,round:g.round}};
+  g.round++;
+  if(w)g.win=w;
+}
+const canGuess=(g,p)=>p.role==='mw'||(p.role==='imp'&&g.cfg.guess);
+
+function setupV(){
+  const c=S.cfg;clamp();const n=c.names.length,civ=n-c.imp-c.mw,e=problems(),cl=c.mode==='classic',cats=allCats(),lock=c.mw>0||c.guess;
+  if(lock&&c.reveal==='hidden')c.reveal='role';
+  return `<section class="pan"><h2>Người chơi (${n})</h2>
+  <div class="row" style="margin-bottom:10px">${c.names.map((x,i)=>`<span class="chip">${esc(x)}<button data-a="rmName" data-v="${i}" aria-label="Xóa ${esc(x)}">×</button></span>`).join('')}</div>
+  <form class="row" data-f="name"><input type="text" id="nm" placeholder="Tên người chơi" maxlength="24" enterkeyhint="done" autocomplete="off"><button class="btn k" type="submit">Thêm</button></form>
+  ${S.ui.nmErr?`<p class="mut" style="color:var(--red)">${esc(S.ui.nmErr)}</p>`:''}
+  <p class="mut">Thứ tự trong danh sách là thứ tự chuyền máy.</p></section>
+  <section class="pan"><h2>Mode</h2><div class="modes">
+  <button class="mode ${cl?'on':''}" data-a="mode" data-v="classic"><b>Classic</b><span class="mut">Dân thường giữ từ khóa. Imposter biết vai và chỉ nhận một từ gợi ý.</span></button>
+  <button class="mode ${cl?'':'on'}" data-a="mode" data-v="unaware"><b>Unaware Imposter</b><span class="mut">Hai từ gần nhau. Nhóm ít người giữ từ thứ hai và không biết mình là Imposter.</span></button></div></section>
+  <section class="pan"><h2>Vai trò</h2>
+  <div class="step"><div><b>${cl?'Imposter':'Người giữ keyword thiểu số'}</b><div class="mut">Phe Imposter</div></div><div class="st"><button data-a="dec" data-v="imp" aria-label="Giảm">−</button><output>${c.imp}</output><button data-a="inc" data-v="imp" aria-label="Tăng" ${canInc('imp')?'':'disabled'}>+</button></div></div>
+  <div class="step"><div><b>Mr. White</b><div class="mut">Phe độc lập, không có từ khóa</div></div><div class="st"><button data-a="dec" data-v="mw" aria-label="Giảm">−</button><output>${c.mw}</output><button data-a="inc" data-v="mw" aria-label="Tăng" ${canInc('mw')?'':'disabled'}>+</button></div></div>
+  <p class="mut">Tối đa ${maxImp()} Imposter${c.mw?' khi có '+c.mw+' Mr. White':''}: Dân thường luôn phải đông hơn Imposter lúc bắt đầu.</p>
+  <p class="sum">${n} người: ${civ} Dân thường · ${c.imp} Imposter${c.mw?' · '+c.mw+' Mr. White':''}</p></section>
+  <section class="pan"><h2>Luật</h2>
+  <label class="sw"><input type="checkbox" data-c="guess" ${c.guess?'checked':''}><span><b>Imposter được đoán từ khóa khi bị vote ra</b><br><span class="mut">Đoán đúng từ khóa chính thì phe Imposter thắng ngay. Mr. White luôn được đoán, không phụ thuộc tùy chọn này.</span></span></label>
+  ${cl?`<label class="sw"><input type="checkbox" data-c="mates" ${c.mates?'checked':''}><span><b>Imposter biết đồng đội</b><br><span class="mut">Thẻ của Imposter ghi tên các Imposter còn lại.</span></span></label>`:''}
+  <label class="sw"><input type="checkbox" data-c="showCat" ${c.showCat?'checked':''}><span><b>Hiện chủ đề trên thẻ</b><br><span class="mut">Mr. White không bao giờ thấy chủ đề.</span></span></label>
+  <div class="sw" style="display:block"><b>Popup khi có người bị loại hiện gì</b>
+  <div class="modes" style="grid-template-columns:repeat(auto-fit,minmax(11em,1fr));margin-top:8px">${[['role','Vai trò','“Bình bị loại · Imposter”. Cả bàn biết ngay đã loại đúng hay sai.'],['hidden','Không hiện gì','Chỉ báo “Bình bị loại”. Vai trò lật ra khi hết ván.']].map(([v,t,d])=>{const off=v==='hidden'&&lock;return `<button class="mode ${c.reveal===v?'on':''}" data-a="reveal" data-v="${v}" ${off?'disabled':''}><b>${t}</b><span class="mut">${off?'Không dùng được khi có người được đoán từ khóa lúc bị vote ra: '+(c.mw?'ván có Mr. White':'Imposter đang được đoán')+'.':d}</span></button>`}).join('')}</div></div></section>
+  <section class="pan"><h2>Chủ đề từ khóa</h2><div class="row">${cats.map(k=>`<button class="tg ${c.cats.includes(k)?'on':''}" data-a="cat" data-v="${esc(k)}">${esc(k)}</button>`).join('')}<button class="tg" data-a="allCats">${cats.every(k=>c.cats.includes(k))?'Bỏ chọn hết':'Chọn hết'}</button></div>
+  <details ${S.custom.length?'open':''}><summary>Thêm cặp từ của nhóm (${S.custom.length})</summary>
+  <p class="mut">Từ 1 và từ 2 dùng cho Unaware. Gợi ý dùng cho Imposter ở Classic, nên liên quan nhưng không lộ từ.</p>
+  <div class="row"><input type="text" id="ca" placeholder="Từ 1"><input type="text" id="cb" placeholder="Từ 2"><input type="text" id="ch" placeholder="Gợi ý"><button class="btn k" data-a="addPair">Thêm</button></div>
+  <div class="row" style="margin-top:10px">${S.custom.map((x,i)=>`<span class="chip">${esc(x[0])} / ${esc(x[1])} · ${esc(x[2])}<button data-a="rmPair" data-v="${i}" aria-label="Xóa">×</button></span>`).join('')}</div></details></section>
+  ${e.length?`<div class="err">${e.map(esc).join('<br>')}</div>`:''}
+  <button class="btn p big" data-a="start" ${e.length?'disabled':''}>Chia vai và chuyền máy</button>`;
+}
+function dealV(){
+  const g=S.g,p=g.players[g.idx],n=g.players.length,last=g.idx===n-1;
+  const dots=`<div class="dots">${g.players.map((_,i)=>`<i class="${i<g.idx?'d':i===g.idx?'c':''}"></i>`).join('')}</div>`;
+  return `<div class="stage">${dots}${g.open?secret(p):back(p.name,'Chuyền máy cho')}
+  ${g.open?`<button class="btn k big" style="max-width:340px" data-a="next">${last?'Đã nhớ. Ẩn và bắt đầu ván':'Đã nhớ. Ẩn và chuyền tiếp'}</button>`:`<button class="btn p big" style="max-width:340px" data-a="open">Tôi là ${esc(p.name)}, lật thẻ</button>`}
+  <p class="mut" style="text-align:center">Người ${g.idx+1}/${n}. Đừng để người khác nhìn màn hình.</p>
+  <button class="btn" data-a="setup">Hủy ván</button></div>`;
+}
+function playV(){
+  const g=S.g,u=S.ui,c=g.cfg,al=g.players.filter(p=>p.alive);
+  const sel=u.sel!=null?g.players[u.sel]:null;
+  let h=u.msg?`<div class="toast"><span>${esc(u.msg)}</span><button data-a="toast" aria-label="Đóng">×</button></div>`:'';
+  if(u.pop){const q=u.pop,col=q.kind==='role'?q.role:'none';
+    h+=`<div class="ov"><div class="pop ${col}" role="dialog" aria-modal="true"><div class="pr">Vòng ${q.round}</div><div class="pn">${esc(q.name)}</div><div class="px">đã bị loại</div>
+    ${q.info?`<div class="pi">${q.kind==='role'?'':'Thẻ: '}${esc(q.info)}</div>`:`<div class="px" style="margin-top:12px">Vai trò được giữ kín tới cuối ván.</div>`}
+    ${q.gtxt?`<div class="px">${esc(q.gtxt)}</div>`:''}
+    <button class="btn big" data-a="popOk">${q.win?'Xem kết quả ván':'Tiếp tục vòng sau'}</button></div></div>`}
+  h+=`<div class="hero"><div><h2>Vòng ${g.round}</h2><div class="mut">Còn ${al.length} người. ${g.round===1?'Người nói trước: <b>'+esc(g.first)+'</b>.':''} Thảo luận và vote ngoài đời, rồi chạm vào người bị loại.</div></div>
+  <div class="row"><button class="btn" data-a="peek">Xem lại thẻ</button>${g.hist.length?'<button class="btn" data-a="undo">Hoàn tác</button>':''}</div></div>
+  ${countsV(g)}
+  <div class="board">${g.players.map((p,i)=>`<button class="pl ${p.alive?'':'out'} ${u.sel===i?'sel':''} ${g.round===1&&p.name===g.first&&p.alive?'first':''}" ${p.alive?`data-a="sel" data-v="${i}"`:'disabled'}><b>${esc(p.name)}</b><small>${p.alive?(g.round===1&&p.name===g.first?'Nói trước':'Còn sống'):(c.reveal==='role'?roleName(p,g.mode):c.reveal==='word'?(p.role==='mw'?'Không có từ khóa':esc(p.word||'Gợi ý: '+g.hint)):'Đã bị loại')}</small></button>`).join('')}</div>`;
+  if(sel&&!u.ask)h+=`<div class="sheet"><h3 style="font-size:22px">Loại ${esc(sel.name)}?</h3>
+  <div class="row" style="margin-top:12px"><button class="btn p" data-a="elim">Xác nhận loại</button><button class="btn" data-a="cancel">Hủy</button></div></div>`;
+  if(sel&&u.ask){const col=c.reveal==='role'?sel.role:'none';
+    h+=`<div class="ov"><div class="pop ${col}" role="dialog" aria-modal="true"><div class="pn">${esc(sel.name)}</div>${c.reveal==='role'?`<div class="pi">${esc(roleName(sel,g.mode))}</div>`:''}
+    <div class="px" style="margin-top:8px">được đoán từ khóa chính. Đoán đúng là ${sel.role==='mw'?'Mr. White':'phe Imposter'} thắng ngay.</div>
+    <div class="seg">${[['right','Đoán đúng'],['wrong','Đoán sai']].map(([v,l])=>`<button class="${u.gr===v?'on':''}" data-a="gr" data-v="${v}">${l}</button>`).join('')}</div>
+    <details style="text-align:left"><summary style="color:inherit">Người bị loại tự gõ từ đoán để app chấm</summary><div class="row" style="margin-top:8px"><input type="text" id="gs" placeholder="Từ đoán" autocomplete="off"><button class="btn k" data-a="check">Chấm</button></div>${u.chk?`<p>${esc(u.chk)}</p>`:''}</details>
+    <button class="btn big" data-a="elim" ${u.gr?'':'disabled'}>Xác nhận</button><button class="btn" style="background:none;color:inherit;margin-top:6px" data-a="cancel">Hủy</button></div></div>`}
+  if(g.log.length)h+=`<section class="pan" style="margin-top:14px"><h2>Diễn biến</h2><ol class="log">${g.log.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></section>`;
+  h+=`<button class="btn" data-a="stop" style="margin-top:6px">Dừng ván và lật hết thẻ</button>`;
+  if(u.peek){const pp=u.peek.i!=null?g.players[u.peek.i]:null;
+    h+=`<div class="ov"><div class="box">${!pp?`<h2>Ai cần xem lại thẻ?</h2><div class="board" style="width:100%">${g.players.map((p,i)=>`<button class="pl" data-a="peekSel" data-v="${i}"><b>${esc(p.name)}</b></button>`).join('')}</div>`:u.peek.open?secret(pp):back(pp.name,'Đưa máy cho')}
+    ${pp&&!u.peek.open?`<button class="btn p big" data-a="peekOpen">Tôi là ${esc(pp.name)}, lật thẻ</button>`:''}<button class="btn k big" data-a="peekClose">${pp&&u.peek.open?'Ẩn thẻ':'Đóng'}</button></div></div>`}
+  return h;
+}
+function countsV(g){
+  const show=g.cfg.reveal==='role',t={civ:0,imp:0,mw:0},a={civ:0,imp:0,mw:0};
+  g.players.forEach(p=>{t[p.role]++;if(p.alive)a[p.role]++});
+  const it=[['civ','Dân thường'],['imp','Imposter'],['mw','Mr. White']].filter(([k])=>k!=='mw'||t.mw>0);
+  return `<div class="cnt">${it.map(([k,l])=>`<div class="c-${k}"><span>${l}${show?' còn lại':''}</span><b>${show?`${a[k]}<small>/${t[k]}</small>`:t[k]}</b></div>`).join('')}</div>${show?'':'<p class="mut" style="margin:-6px 0 12px">Ván giữ kín vai trò người bị loại, nên chỉ hiện tổng số mỗi vai lúc bắt đầu.</p>'}`;
+}
+function endV(){
+  const g=S.g,w=g.win||{side:'none',why:'Ván được dừng giữa chừng.'};
+  const T={imp:'Imposter thắng',civ:'Dân thường thắng',mw:'Mr. White thắng',none:'Ván đã dừng'};
+  return `<div class="win ${w.side}"><h2>${T[w.side]}</h2><p>${esc(w.why)}</p></div>
+  <div class="kw"><div><span class="mut">Từ khóa chính</span><b>${esc(g.main)}</b></div>${g.mode==='classic'?`<div><span class="mut">Gợi ý của Imposter</span><b>${esc(g.hint)}</b></div>`:`<div><span class="mut">Từ khóa thiểu số</span><b>${esc(g.other)}</b></div>`}<div><span class="mut">Chủ đề</span><b>${esc(g.cat)}</b></div></div>
+  <section class="pan"><h2>Lật thẻ</h2><table class="stack"><thead><tr><th>Người chơi</th><th>Vai trò</th><th>Trên thẻ</th><th>Kết cục</th></tr></thead><tbody>
+  ${g.players.map(p=>`<tr><td data-l="Người chơi"><b>${esc(p.name)}</b></td><td data-l="Vai trò"><span class="${tagCls(p.role)}">${esc(roleName(p,g.mode))}</span></td><td data-l="Trên thẻ">${p.role==='mw'?'—':esc(p.word||('Gợi ý: '+g.hint))}</td><td data-l="Kết cục">${p.alive?'Còn sống':'Bị loại'}</td></tr>`).join('')}</tbody></table></section>
+  ${g.log.length?`<section class="pan"><h2>Diễn biến</h2><ol class="log">${g.log.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></section>`:''}
+  <div class="row"><button class="btn p" data-a="again">Ván mới, giữ thiết lập</button><button class="btn" data-a="setup">Sửa thiết lập</button></div>`;
+}
+const SUB={setup:'Thiết lập ván',deal:'Chuyền máy xem thẻ',play:'Bàn chơi',end:'Kết quả'};
+function R(){
+  if(S.screen!=='setup'&&!S.g)S.screen='setup';
+  if(S.cfg.reveal==='word')S.cfg.reveal='role';if(S.g&&S.g.cfg.reveal==='word')S.g.cfg.reveal='role';
+  if(S.screen==='play'&&S.g.win&&!S.ui.pop)S.screen='end';
+  sub.textContent=SUB[S.screen]+(S.g&&S.screen!=='setup'?(S.g.mode==='classic'?' · Classic':' · Unaware'):'');
+  app.innerHTML=({setup:setupV,deal:dealV,play:playV,end:endV})[S.screen]();
+  save();
+}
+function act(a,v){
+  const c=S.cfg,g=S.g,u=S.ui;
+  if(a==='addName'){const el=document.getElementById('nm'),t=el.value.trim();el.value='';delete u.nmErr;if(t){if(c.names.some(x=>norm(x)===norm(t)))u.nmErr=`Đã có người tên “${t}”.`;else c.names.push(t)}R();document.getElementById('nm')?.focus();return}
+  if(a==='rmName')c.names.splice(+v,1);
+  if(a==='mode')c.mode=v;
+  if(a==='reveal')c.reveal=v;
+  if(a==='popOk'){delete u.pop;if(g.win)S.screen='end'}
+  if(a==='inc'&&canInc(v))c[v]++;
+  if(a==='dec')c[v]=Math.max(v==='imp'?1:0,c[v]-1);
+  if(a==='cat')c.cats=c.cats.includes(v)?c.cats.filter(x=>x!==v):c.cats.concat(v);
+  if(a==='allCats'){const k=allCats();c.cats=k.every(x=>c.cats.includes(x))?[]:k.slice()}
+  if(a==='addPair'){const A=document.getElementById('ca').value.trim(),B=document.getElementById('cb').value.trim(),H=document.getElementById('ch').value.trim();if(!A||!B||!H)return;S.custom.push([A,B,H]);if(!c.cats.includes('Tự thêm'))c.cats.push('Tự thêm')}
+  if(a==='rmPair'){S.custom.splice(+v,1);if(!S.custom.length)c.cats=c.cats.filter(x=>x!=='Tự thêm')}
+  if(a==='start'||a==='again'){if(problems().length){S.screen='setup'}else deal()}
+  if(a==='setup'){S.screen='setup';S.ui={}}
+  if(a==='open')g.open=true;
+  if(a==='next'){g.open=false;g.idx++;if(g.idx>=g.players.length)S.screen='play';scrollTo(0,0)}
+  if(a==='sel'){S.ui={sel:+v}}
+  if(a==='gr')u.gr=v;
+  if(a==='check'){const t=document.getElementById('gs').value;if(!t.trim())return;const ok=norm(t)===norm(g.main);u.gr=ok?'right':'wrong';u.chk=ok?'Khớp với từ khóa chính. Đã chọn “Đoán đúng”.':'Không khớp. Đã chọn “Đoán sai”. Nếu chỉ khác cách viết, chỉnh tay ở trên.'}
+  if(a==='cancel'){delete u.sel;delete u.gr;delete u.chk;delete u.ask}
+  if(a==='elim'){const p=g.players[u.sel];if(p&&canGuess(g,p)&&!u.ask){u.ask=true}else elim()}
+  if(a==='toast')delete u.msg;
+  if(a==='undo'&&g.hist.length){const h=JSON.parse(g.hist.pop());g.players=h.players;g.log=h.log;g.round=h.round;g.win=null;S.ui={msg:'Đã hoàn tác lượt loại gần nhất.'}}
+  if(a==='peek')u.peek={};
+  if(a==='peekSel')u.peek={i:+v};
+  if(a==='peekOpen')u.peek.open=true;
+  if(a==='peekClose')delete u.peek;
+  if(a==='stop'){g.win=null;S.screen='end'}
+  R();
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)act(t.dataset.a,t.dataset.v)});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.dataset.f==='name')act('addName')});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;const id=e.target.id;if(id==='ch')act('addPair');if(id==='gs')act('check')});
+document.addEventListener('change',e=>{const k=e.target.dataset.c;if(!k)return;S.cfg[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;R()});
+function start(d){
+  let x=d&&d.screen?d:null;
+  if(!x){try{x=JSON.parse(localStorage.getItem(KEY))}catch(e){x=null}}
+  const D=def();S=Object.assign(D,x||{});S.cfg=Object.assign(def().cfg,(x&&x.cfg)||{});S.ui=S.ui||{};
+  R();
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
