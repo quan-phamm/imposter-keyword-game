@@ -1,6 +1,7 @@
 // API duy nhất của game: POST /api/room  { action, code, token, ... }
 // Server giữ toàn bộ vai trò và từ khóa; mỗi người chỉ nhận thẻ của chính mình.
-const BANK = require('../lib/bank');
+// [chủ đề, từ 1, từ 2, gợi ý Classic, nhóm (Đời thường/Giới trẻ/Người thật/18+), 1 = chỉ dùng cho Classic]
+const BANK = require('../data/bank.json');
 
 // Tìm cấu hình Upstash dù Vercel đặt tên biến kiểu nào (có hoặc không có Custom Prefix).
 function findRedis() {
@@ -63,12 +64,14 @@ const rid = n => { let s = ''; const a = 'abcdefghijkmnpqrstuvwxyz23456789'; for
 const genCode = () => { let s = ''; const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; for (let i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const BASECATS = [...new Set(BANK.map(x => x[0]))];
+const groupOk = (c, x) => (x[4] !== '18+' || c.adult) && (x[4] !== 'Người thật' || c.real);
+const modeOk = (c, x) => c.mode === 'classic' || !x[5];
 const cleanName = n => { const t = String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (!t) throw err('Nhập tên của bạn.'); return t; };
 const newPlayer = name => ({ id: rid(6), token: rid(24), name, alive: true, role: null, word: null, seen: false });
-const defCfg = () => ({ mode: 'classic', imp: 1, mw: 0, mates: true, guess: true, reveal: 'role', showCat: false, vote: 'public', cats: BASECATS.slice() });
-const bank = room => BANK.concat(room.custom.map(c => ['Tự thêm', c[0], c[1], c[2]]));
-const allCats = room => room.custom.length ? BASECATS.concat('Tự thêm') : BASECATS;
+const defCfg = () => { const c = { mode: 'classic', imp: 1, mw: 0, mates: true, guess: true, reveal: 'role', vote: 'public', adult: false, real: false }; c.cats = [...new Set(BANK.filter(x => groupOk(c, x)).map(x => x[0]))]; return c; };
+const bank = room => BANK.concat(room.custom.map(c => ['Tự thêm', c[0], c[1], c[2], 'Đời thường', 0]));
+const eligible = room => bank(room).filter(x => groupOk(room.cfg, x) && modeOk(room.cfg, x));
+const allCats = room => [...new Set(eligible(room).map(x => x[0]))];
 const canGuess = (g, p) => p.role === 'mw' || (p.role === 'imp' && g.cfg.guess);
 const roleName = (role, mode) => role === 'mw' ? 'Mr. White' : mode === 'classic' ? (role === 'imp' ? 'Imposter' : 'Dân thường') : (role === 'imp' ? 'Imposter (keyword thiểu số)' : 'Dân thường (keyword đa số)');
 
@@ -79,31 +82,33 @@ function clamp(room) {
   while (!okCounts(n, c.imp, c.mw) && c.mw > 0) c.mw--;
   while (!okCounts(n, c.imp, c.mw) && c.imp > 1) c.imp--;
   if ((c.mw > 0 || c.guess) && c.reveal === 'hidden') c.reveal = 'role';
-  const cats = allCats(room); c.cats = c.cats.filter(x => cats.includes(x));
+  const cats = allCats(room), had = c.cats.length; c.cats = c.cats.filter(x => cats.includes(x));
+  if (had && !c.cats.length) c.cats = cats.slice(); // phòng cũ: tên chủ đề đã đổi
 }
 function applyCfg(room, x) {
-  const c = room.cfg;
+  const c = room.cfg, before = allCats(room);
   if (x.mode === 'classic' || x.mode === 'unaware') c.mode = x.mode;
   const n = room.players.length;
   if (x.imp != null && Number.isFinite(+x.imp)) { c.imp = Math.max(1, Math.min(19, +x.imp | 0)); while (c.imp > 1 && !okCounts(n, c.imp, c.mw)) c.imp--; }
   if (x.mw != null && Number.isFinite(+x.mw)) { c.mw = Math.max(0, Math.min(19, +x.mw | 0)); while (c.mw > 0 && !okCounts(n, c.imp, c.mw)) c.mw--; }
-  for (const k of ['mates', 'guess', 'showCat']) if (typeof x[k] === 'boolean') c[k] = x[k];
+  for (const k of ['mates', 'guess', 'adult', 'real']) if (typeof x[k] === 'boolean') c[k] = x[k];
   if (x.reveal === 'role' || x.reveal === 'hidden') c.reveal = x.reveal;
   if (['public', 'secret', 'offline'].includes(x.vote)) c.vote = x.vote;
   if (Array.isArray(x.cats)) c.cats = x.cats.map(String);
+  else for (const k of allCats(room)) if (!before.includes(k) && !c.cats.includes(k)) c.cats.push(k); // bật 18+ / Người thật thì chọn sẵn chủ đề mới
   clamp(room);
 }
 function problems(room) {
   const c = room.cfg, n = room.players.length, e = [];
   if (n < 3) e.push('Cần ít nhất 3 người chơi.');
   else if (!okCounts(n, c.imp, c.mw)) e.push('Dân thường phải đông hơn Imposter.');
-  if (!bank(room).some(x => c.cats.includes(x[0]))) e.push('Chọn ít nhất một chủ đề từ khóa.');
+  if (!eligible(room).some(x => c.cats.includes(x[0]))) e.push('Chọn ít nhất một chủ đề từ khóa.');
   return e;
 }
 function deal(room) {
   const e = problems(room); if (e.length) throw err(e.join(' '));
   const c = room.cfg, n = room.players.length;
-  const pool = bank(room).filter(x => c.cats.includes(x[0])).map(x => ({ x, k: x[1] + '|' + x[2] }));
+  const pool = eligible(room).filter(x => c.cats.includes(x[0])).map(x => ({ x, k: x[1] + '|' + x[2] }));
   let fresh = pool.filter(o => !room.used.includes(o.k));
   if (!fresh.length) { room.used = room.used.filter(k => !pool.some(o => o.k === k)); fresh = pool; }
   const o = fresh[Math.floor(Math.random() * fresh.length)]; room.used.push(o.k);
@@ -158,7 +163,7 @@ function eliminate(room, p, gr) {
 
 function card(room, me) {
   const g = room.g; if (!g || !me.role) return null;
-  const c = g.cfg, cat = c.showCat && me.role !== 'mw' ? g.cat : null;
+  const c = g.cfg, cat = me.role !== 'mw' ? g.cat : null;
   if (me.role === 'mw') return { kind: 'mw', guess: true };
   if (g.mode === 'classic' && me.role === 'imp') {
     return { kind: 'imp', hint: g.hint, cat, mates: c.mates ? room.players.filter(p => p.role === 'imp' && p.id !== me.id).map(p => p.name) : null };

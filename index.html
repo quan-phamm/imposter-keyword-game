@@ -85,7 +85,7 @@ input[type=text]{border:1px solid var(--line);background:var(--bg);border-radius
 .front .lbl{margin:10px 0 0;color:var(--mut);font-size:14px}
 .front .word{margin:0;font-size:clamp(30px,9vw,44px);font-weight:800;line-height:1.05;overflow-wrap:anywhere}
 .front .note{margin:8px 0 0;font-size:15px;color:var(--mut)}
-.front .cat{margin:0;font-size:13px;background:var(--yel);color:#1c1a22;border-radius:999px;padding:3px 10px}
+.front .cat{margin:0 0 4px;font-size:15px;font-weight:600;background:var(--yel);color:#1c1a22;border-radius:999px;padding:5px 14px}
 .banner{border-radius:14px;padding:14px 16px;margin-bottom:14px;font-weight:600}
 .banner.wait{background:var(--yel);color:#1c1a22}
 .banner.out{background:var(--line)}
@@ -241,7 +241,8 @@ function settingsHost(){
   <section class="pan"><h2>Luật</h2>
   ${sw('guess','Imposter được đoán từ khóa khi bị vote ra','Đoán đúng từ khóa chính thì phe Imposter thắng ngay. Mr. White luôn được đoán.')}
   ${cl?sw('mates','Imposter biết đồng đội','Thẻ của Imposter ghi tên các Imposter còn lại.'):''}
-  ${sw('showCat','Hiện chủ đề trên thẻ','Mr. White không bao giờ thấy chủ đề.')}
+  ${sw('adult','Gói 18+','Thêm các chủ đề tục tĩu, giường chiếu, nhậu. Chỉ bật khi cả bàn đều đồng ý.')}
+  ${sw('real','Người thật','Thêm chủ đề người nổi tiếng, kể cả những vụ drama.')}
   <div style="padding-top:10px;border-top:1px solid var(--line)"><b>Popup khi có người bị loại hiện gì</b><div class="modes" style="margin-top:8px">
   ${[['role','Vai trò','“Bình bị loại · Imposter”. Không bao giờ hiện từ khóa.'],['hidden','Không hiện gì','Chỉ báo tên người bị loại. Vai trò lật ra khi hết ván.']].map(([v,t,d])=>{const off=v==='hidden'&&lock;return `<button class="mode ${c.reveal===v?'on':''}" data-a="cfg" data-k="reveal" data-v="${v}" ${off?'disabled':''}><b>${t}</b><span class="mut">${off?'Không dùng được khi có người được đoán từ khóa: '+(c.mw?'ván có Mr. White.':'Imposter đang được đoán.'):d}</span></button>`}).join('')}</div></div></section>
   <section class="pan"><h2>Cách vote</h2><div class="modes">
@@ -258,6 +259,7 @@ function settingsGuest(){
   <li>Mode: <b>${c.mode==='classic'?'Classic':'Unaware Imposter'}</b></li>
   <li>${c.imp} Imposter${c.mw?`, ${c.mw} Mr. White`:''}</li>
   <li>Imposter ${c.guess?'được':'không được'} đoán từ khóa khi bị vote ra${c.mw?'; Mr. White luôn được đoán':''}</li>
+  <li>Gói 18+: ${c.adult?'<b>bật</b>':'tắt'} · Người thật: ${c.real?'bật':'tắt'}</li>
   ${c.mode==='classic'?`<li>Imposter ${c.mates?'biết':'không biết'} đồng đội</li>`:''}
   <li>Khi bị loại: ${c.reveal==='role'?'công khai vai trò':'giữ kín vai trò tới cuối ván'}</li>
   <li>Vote: ${({public:'trong app, công khai ai vote ai',secret:'trong app, ẩn danh',offline:'ngoài đời, chủ phòng ghi'})[c.vote||'public']}</li></ul>

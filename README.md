@@ -5,7 +5,7 @@ Game Imposter mỗi người một điện thoại. Một người tạo phòng,
 - `index.html`: bản online, mỗi người một máy (một file, không cần build).
 - `local.html`: bản chơi trên một máy, chuyền tay để xem thẻ. Không cần mạng hay Redis.
 - `api/room.js`: API duy nhất. Server giữ toàn bộ vai trò và từ khóa; mỗi máy chỉ nhận thẻ của chính mình.
-- `lib/bank.js`: bộ từ khóa `[chủ đề, từ 1, từ 2, gợi ý]`. Thêm hoặc sửa cặp từ ở đây.
+- `data/bank.json`: bộ từ khóa dùng chung cho cả hai bản, mỗi dòng `[chủ đề, từ 1, từ 2, gợi ý Classic, nhóm, chỉ Classic (1/0)]`. Nhóm là Đời thường, Giới trẻ, Người thật hoặc 18+.
 
 ## Đưa lên Vercel
 
@@ -34,5 +34,7 @@ vercel dev
 - Popup khi bị loại: công khai vai trò, hoặc giữ kín (chỉ dùng được khi không ai được đoán).
 - Dân thường luôn phải đông hơn Imposter lúc bắt đầu.
 - Vote: công khai (chốt xong thấy ai vote ai), ẩn danh (chỉ thấy số phiếu), hoặc ngoài đời (chủ phòng ghi). Hòa phiếu: vote lại giữa những người hòa, hoặc bỏ qua vòng đó.
+- Thẻ luôn hiện chủ đề kèm từ khóa hoặc gợi ý (Mr. White không có).
+- Gói 18+ và Người thật mặc định tắt, chủ phòng bật trong phần Luật. Ván Unaware tự bỏ các cặp "chỉ Classic" (hai từ gần như cùng nghĩa).
 - Bàn chơi luôn hiện tổng số mỗi vai; số còn lại chỉ hiện khi ván công khai vai trò người bị loại.
 - Imposter thắng khi số Imposter còn sống ≥ số Dân thường còn sống; Dân thường thắng khi hết Imposter.

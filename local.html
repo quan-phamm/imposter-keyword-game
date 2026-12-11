@@ -95,7 +95,7 @@ select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padd
 .front .lbl{margin:10px 0 0;color:var(--mut);font-size:14px}
 .front .word{margin:0;font-size:clamp(30px,9vw,46px);font-weight:800;line-height:1.05;overflow-wrap:anywhere}
 .front .note{margin:8px 0 0;font-size:15px;color:var(--mut)}
-.front .cat{margin:0;font-size:13px;background:var(--yel);color:#1c1a22;border-radius:999px;padding:3px 10px}
+.front .cat{margin:0 0 4px;font-size:15px;font-weight:600;background:var(--yel);color:#1c1a22;border-radius:999px;padding:5px 14px}
 .front .fn{font-size:14px;color:var(--mut);margin:0 0 6px}
 </style>
 <style>
@@ -158,27 +158,21 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 <main class="wrap" id="app"><p class="mut">Đang tải…</p></main>
 <script>
 {
-const BANK=[
-['Đồ ăn','Phở','Bún bò','Nước dùng'],['Đồ ăn','Bánh mì','Bánh bao','Bột mì'],['Đồ ăn','Trà sữa','Cà phê sữa','Ống hút'],['Đồ ăn','Gỏi cuốn','Chả giò','Bánh tráng'],['Đồ ăn','Lẩu','Đồ nướng','Bếp'],['Đồ ăn','Kem','Chè','Ngọt'],['Đồ ăn','Sushi','Kimbap','Rong biển'],['Đồ ăn','Cơm tấm','Cơm gà','Đĩa'],
-['Địa điểm','Bệnh viện','Phòng khám','Chờ đợi'],['Địa điểm','Sân bay','Ga tàu','Hành lý'],['Địa điểm','Rạp chiếu phim','Nhà hát','Ghế ngồi'],['Địa điểm','Bãi biển','Hồ bơi','Đồ bơi'],['Địa điểm','Thư viện','Nhà sách','Trang giấy'],['Địa điểm','Chợ','Siêu thị','Giỏ'],['Địa điểm','Đà Lạt','Sa Pa','Lạnh'],['Địa điểm','Hội An','Huế','Phố cổ'],
-['Đồ vật','Điện thoại','Máy tính bảng','Màn hình'],['Đồ vật','Bàn chải đánh răng','Lược','Buổi sáng'],['Đồ vật','Ô','Áo mưa','Ướt'],['Đồ vật','Gối','Chăn','Giường'],['Đồ vật','Đồng hồ','Lịch','Thời gian'],['Đồ vật','Chìa khóa','Mật khẩu','Mở'],['Đồ vật','Gương','Cửa sổ','Kính'],
-['Động vật','Chó','Mèo','Thú cưng'],['Động vật','Hổ','Sư tử','Rừng'],['Động vật','Cá heo','Cá mập','Biển'],['Động vật','Gà','Vịt','Trứng'],['Động vật','Voi','Hươu cao cổ','Sở thú'],['Động vật','Ong','Bướm','Hoa'],
-['Nghề nghiệp','Bác sĩ','Y tá','Áo trắng'],['Nghề nghiệp','Giáo viên','Gia sư','Bài tập'],['Nghề nghiệp','Đầu bếp','Bồi bàn','Nhà hàng'],['Nghề nghiệp','Phi công','Tiếp viên hàng không','Đồng phục'],['Nghề nghiệp','Cảnh sát','Bảo vệ','Còi'],['Nghề nghiệp','Ca sĩ','Diễn viên','Sân khấu'],
-['Hoạt động','Bơi','Lặn','Nước'],['Hoạt động','Karaoke','Đi concert','Micro'],['Hoạt động','Cắm trại','Leo núi','Ngoài trời'],['Hoạt động','Đám cưới','Sinh nhật','Bánh kem'],['Hoạt động','Tết','Trung thu','Lễ hội'],['Hoạt động','Du lịch','Công tác','Vali'],
-['Thể thao','Bóng đá','Bóng rổ','Đội'],['Thể thao','Cầu lông','Tennis','Vợt'],['Thể thao','Yoga','Gym','Tập luyện'],['Thể thao','Cờ vua','Cờ tướng','Nước đi'],['Thể thao','Chạy bộ','Đạp xe','Đường'],
-['Mạng & app','Facebook','Instagram','Bài đăng'],['Mạng & app','Grab','Taxi','Tài xế'],['Mạng & app','Netflix','YouTube','Xem'],['Mạng & app','Email','Tin nhắn','Gửi'],['Mạng & app','Wifi','4G','Sóng'],
-['Công sở','Deadline','Báo cáo','Gấp'],['Công sở','Sếp','Đồng nghiệp','Văn phòng'],['Công sở','Lương','Thưởng','Cuối tháng'],['Công sở','Nghỉ phép','Làm từ xa','Lịch']];
-const BASECATS=[...new Set(BANK.map(x=>x[0]))];
+let BANK=[]; // tải từ /data/bank.json: [chủ đề, từ 1, từ 2, gợi ý, nhóm, 1 = chỉ Classic]
+const groupOk=(c,x)=>(x[4]!=='18+'||c.adult)&&(x[4]!=='Người thật'||c.real);
+const modeOk=(c,x)=>c.mode==='classic'||!x[5];
 const KEY='imposter-local-v1';
 const app=document.getElementById('app'),sub=document.getElementById('sub');
 const MASK='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><pattern id="pt" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M10 2 18 10 10 18 2 10Z" fill="#fff" opacity=".08"/></pattern></defs><rect width="200" height="200" fill="url(#pt)"/><ellipse cx="100" cy="186" rx="70" ry="9" fill="#000" opacity=".2"/><path d="M30 186C30 120 55 88 100 88s70 32 70 98Z" fill="#1c1a22"/><path d="M100 18c-38 0-58 30-58 66 0 30 18 52 58 52s58-22 58-52c0-36-20-66-58-66Z" fill="#1c1a22"/><path d="M100 34c-26 0-40 22-40 50 0 24 14 40 40 40s40-16 40-40c0-28-14-50-40-50Z" fill="#2e2a35"/><path d="M60 84c0-28 14-50 40-50-18 6-30 26-30 50Z" fill="#fff" opacity=".08"/><ellipse cx="84" cy="88" rx="9" ry="5" fill="#ffc83a"/><ellipse cx="116" cy="88" rx="9" ry="5" fill="#ffc83a"/><text x="100" y="168" text-anchor="middle" font-size="44" font-weight="800" fill="#d92d27" font-family="Be Vietnam Pro,sans-serif">?</text></svg>';
 let S;
-const def=()=>({screen:'setup',cfg:{names:['An','Bình','Chi','Dũng','Hà','Khoa'],mode:'classic',imp:1,mw:0,mates:true,guess:true,reveal:'role',showCat:false,cats:BASECATS.slice()},custom:[],used:[],g:null,ui:{}});
+const def=()=>({screen:'setup',cfg:{names:['An','Bình','Chi','Dũng','Hà','Khoa'],mode:'classic',imp:1,mw:0,mates:true,guess:true,reveal:'role',adult:false,real:false,cats:null},custom:[],used:[],g:null,ui:{}});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
-const bank=()=>BANK.concat(S.custom.map(c=>['Tự thêm',c[0],c[1],c[2]]));
-const allCats=()=>S.custom.length?BASECATS.concat('Tự thêm'):BASECATS;
+const bank=()=>BANK.concat(S.custom.map(c=>['Tự thêm',c[0],c[1],c[2],'Đời thường',0]));
+const eligible=()=>bank().filter(x=>groupOk(S.cfg,x)&&modeOk(S.cfg,x));
+const allCats=()=>[...new Set(eligible().map(x=>x[0]))];
+const withNewCats=fn=>{const b=allCats();fn();for(const k of allCats())if(!b.includes(k)&&!S.cfg.cats.includes(k))S.cfg.cats.push(k)};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const roleName=(p,mode)=>p.role==='mw'?'Mr. White':mode==='classic'?(p.role==='imp'?'Imposter':'Dân thường'):(p.role==='imp'?'Imposter (keyword thiểu số)':'Dân thường (keyword đa số)');
 const tagCls=r=>'tag t-'+r;
@@ -186,18 +180,18 @@ const tagCls=r=>'tag t-'+r;
 const ok3=(imp,mw)=>{const civ=S.cfg.names.length-imp-mw;return civ>imp};
 const canInc=v=>v==='imp'?ok3(S.cfg.imp+1,S.cfg.mw):ok3(S.cfg.imp,S.cfg.mw+1);
 const maxImp=()=>{let k=1;while(ok3(k+1,S.cfg.mw))k++;return k};
-function clamp(){const c=S.cfg;if(c.reveal==='word')c.reveal='role';while(!ok3(c.imp,c.mw)&&c.mw>0)c.mw--;while(!ok3(c.imp,c.mw)&&c.imp>1)c.imp--}
+function clamp(){const c=S.cfg;if(c.reveal==='word')c.reveal='role';const ac=allCats();if(!Array.isArray(c.cats))c.cats=ac.slice();else{const had=c.cats.length;c.cats=c.cats.filter(x=>ac.includes(x));if(had&&!c.cats.length)c.cats=ac.slice()}while(!ok3(c.imp,c.mw)&&c.mw>0)c.mw--;while(!ok3(c.imp,c.mw)&&c.imp>1)c.imp--}
 function problems(){
   const c=S.cfg,n=c.names.length,civ=n-c.imp-c.mw,e=[];
   if(n<3)e.push('Cần ít nhất 3 người chơi.');
   if(new Set(c.names.map(norm)).size!==n)e.push('Có tên người chơi bị trùng.');
   if(civ<=c.imp)e.push(`Số Dân thường (${civ}) phải nhiều hơn số Imposter (${c.imp}), nếu không Imposter thắng ngay từ đầu.`);
-  if(!bank().some(x=>c.cats.includes(x[0])))e.push('Chọn ít nhất một chủ đề từ khóa.');
+  if(!eligible().some(x=>c.cats.includes(x[0])))e.push('Chọn ít nhất một chủ đề từ khóa.');
   return e;
 }
 function deal(){
   const c=S.cfg,n=c.names.length;
-  const pool=bank().filter(x=>c.cats.includes(x[0])).map(x=>({x,k:x[1]+'|'+x[2]}));
+  const pool=eligible().filter(x=>c.cats.includes(x[0])).map(x=>({x,k:x[1]+'|'+x[2]}));
   let fresh=pool.filter(o=>!S.used.includes(o.k));
   if(!fresh.length){S.used=S.used.filter(k=>!pool.some(o=>o.k===k));fresh=pool}
   const o=fresh[Math.floor(Math.random()*fresh.length)];S.used.push(o.k);
@@ -215,7 +209,7 @@ function secret(p){
     const m=g.players.filter(q=>q.role==='imp'&&q!==p).map(q=>q.name);
     h=`<p class="role">Bạn là Imposter</p><p class="lbl">Gợi ý</p><p class="word">${esc(g.hint)}</p>${c.mates?`<p class="note">${m.length?'Đồng đội: '+esc(m.join(', ')):'Bạn là Imposter duy nhất.'}</p>`:''}`;
   }else h=(g.mode==='classic'?'<p class="role">Bạn là Dân thường</p>':'')+`<p class="lbl">Từ khóa của bạn</p><p class="word">${esc(p.word)}</p>`;
-  if(c.showCat&&p.role!=='mw')h=`<p class="cat">Chủ đề: ${esc(g.cat)}</p>`+h;
+  if(p.role!=='mw')h=`<p class="cat">Chủ đề: ${esc(g.cat)}</p>`+h;
   return `<div class="card front"><p class="fn">${esc(p.name)}</p>${h}</div>`;
 }
 const back=(name,label)=>`<div class="card back">${MASK}<div><div class="who">${label}</div><div class="nm">${esc(name)}</div></div></div>`;
@@ -263,7 +257,8 @@ function setupV(){
   <section class="pan"><h2>Luật</h2>
   <label class="sw"><input type="checkbox" data-c="guess" ${c.guess?'checked':''}><span><b>Imposter được đoán từ khóa khi bị vote ra</b><br><span class="mut">Đoán đúng từ khóa chính thì phe Imposter thắng ngay. Mr. White luôn được đoán, không phụ thuộc tùy chọn này.</span></span></label>
   ${cl?`<label class="sw"><input type="checkbox" data-c="mates" ${c.mates?'checked':''}><span><b>Imposter biết đồng đội</b><br><span class="mut">Thẻ của Imposter ghi tên các Imposter còn lại.</span></span></label>`:''}
-  <label class="sw"><input type="checkbox" data-c="showCat" ${c.showCat?'checked':''}><span><b>Hiện chủ đề trên thẻ</b><br><span class="mut">Mr. White không bao giờ thấy chủ đề.</span></span></label>
+  <label class="sw"><input type="checkbox" data-c="adult" ${c.adult?'checked':''}><span><b>Gói 18+</b><br><span class="mut">Thêm các chủ đề tục tĩu, giường chiếu, nhậu. Chỉ bật khi cả bàn đều đồng ý.</span></span></label>
+  <label class="sw"><input type="checkbox" data-c="real" ${c.real?'checked':''}><span><b>Người thật</b><br><span class="mut">Thêm chủ đề người nổi tiếng, kể cả những vụ drama.</span></span></label>
   <div class="sw" style="display:block"><b>Popup khi có người bị loại hiện gì</b>
   <div class="modes" style="grid-template-columns:repeat(auto-fit,minmax(11em,1fr));margin-top:8px">${[['role','Vai trò','“Bình bị loại · Imposter”. Cả bàn biết ngay đã loại đúng hay sai.'],['hidden','Không hiện gì','Chỉ báo “Bình bị loại”. Vai trò lật ra khi hết ván.']].map(([v,t,d])=>{const off=v==='hidden'&&lock;return `<button class="mode ${c.reveal===v?'on':''}" data-a="reveal" data-v="${v}" ${off?'disabled':''}><b>${t}</b><span class="mut">${off?'Không dùng được khi có người được đoán từ khóa lúc bị vote ra: '+(c.mw?'ván có Mr. White':'Imposter đang được đoán')+'.':d}</span></button>`}).join('')}</div></div></section>
   <section class="pan"><h2>Chủ đề từ khóa</h2><div class="row">${cats.map(k=>`<button class="tg ${c.cats.includes(k)?'on':''}" data-a="cat" data-v="${esc(k)}">${esc(k)}</button>`).join('')}<button class="tg" data-a="allCats">${cats.every(k=>c.cats.includes(k))?'Bỏ chọn hết':'Chọn hết'}</button></div>
@@ -339,7 +334,7 @@ function act(a,v){
   const c=S.cfg,g=S.g,u=S.ui;
   if(a==='addName'){const el=document.getElementById('nm'),t=el.value.trim();el.value='';delete u.nmErr;if(t){if(c.names.some(x=>norm(x)===norm(t)))u.nmErr=`Đã có người tên “${t}”.`;else c.names.push(t)}R();document.getElementById('nm')?.focus();return}
   if(a==='rmName')c.names.splice(+v,1);
-  if(a==='mode')c.mode=v;
+  if(a==='mode')withNewCats(()=>{c.mode=v});
   if(a==='reveal')c.reveal=v;
   if(a==='popOk'){delete u.pop;if(g.win)S.screen='end'}
   if(a==='inc'&&canInc(v))c[v]++;
@@ -369,12 +364,12 @@ function act(a,v){
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)act(t.dataset.a,t.dataset.v)});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.dataset.f==='name')act('addName')});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;const id=e.target.id;if(id==='ch')act('addPair');if(id==='gs')act('check')});
-document.addEventListener('change',e=>{const k=e.target.dataset.c;if(!k)return;S.cfg[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;R()});
+document.addEventListener('change',e=>{const k=e.target.dataset.c;if(!k)return;withNewCats(()=>{S.cfg[k]=e.target.type==='checkbox'?e.target.checked:e.target.value});R()});
 function start(d){
   let x=d&&d.screen?d:null;
   if(!x){try{x=JSON.parse(localStorage.getItem(KEY))}catch(e){x=null}}
   const D=def();S=Object.assign(D,x||{});S.cfg=Object.assign(def().cfg,(x&&x.cfg)||{});S.ui=S.ui||{};
-  R();
+  fetch('/data/bank.json').then(r=>r.json()).then(b=>{BANK=b;R()}).catch(()=>{app.innerHTML='<p class="mut">Không tải được bộ từ khóa. Kiểm tra mạng rồi tải lại trang.</p>'});
 }
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
